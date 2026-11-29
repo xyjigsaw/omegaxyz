@@ -111,7 +111,7 @@ content/my-post.en.html
 
 ## 纯正文与订阅
 
-- 发布文章或正文型独立页面后，每个语言版本的网址末尾都有 `index.md`。正文前后都可以打开或复制同一份 Markdown。不下载图片，保留其 CDN 地址、代码和 LaTeX；归档评论、Giscus 和访问统计不在导出范围内。无需手写或提交这些生成文件。
+- 发布文章或正文型独立页面后，每个语言版本的网址末尾都有 `index.md`。只有文章在正文前后显示“打开 Markdown”和“复制 Markdown”；独立页面保留同样的正文地址，不展示按钮。不下载图片，保留其 CDN 地址、代码和 LaTeX；归档评论、Giscus 和访问统计不在导出范围内。无需手写或提交这些生成文件。
 - 当前语言的搜索索引（`/zh/search-index.json`、`/en/search-index.json`）中，可导出的条目还有 `markdown` 地址。网页头部也声明对应 Markdown、RSS 和 Atom 链接。
 - 中文：[RSS](https://omegaxyz.com/zh/rss.xml)、[Atom](https://omegaxyz.com/zh/atom.xml)；英文：[RSS](https://omegaxyz.com/en/rss.xml)、[Atom](https://omegaxyz.com/en/atom.xml)。页脚有当前语言的订阅入口。两种格式各提供最近发布或更新的 50 条摘要，链接回正式网页。搜索、文章列表、图谱和留言讨论不作为稿件推送。
 - 修改正文、标题或摘要后，Actions 比较两种语言各自的内容指纹，自动更新变化的那一版。首次导入沿用原发表或修改时间；以后新增的旧日期稿也会进入更新流。文章按正式网址识别，同一网址的修改不会产生重复条目。RSS 保留原发表时间，Atom 区分发表与更新时间；阅读器是否把修订重新标为未读取决于客户端。

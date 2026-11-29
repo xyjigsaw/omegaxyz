@@ -1253,7 +1253,7 @@ def reader_tools(lang):
             '<span role="status"></span></div>')
 
 
-def layout(current_file, lang, title, body, description="", alt_path="", article_assets=False, image="", feature="", reader=False):
+def layout(current_file, lang, title, body, description="", alt_path="", article_assets=False, image="", feature="", markdown_kind=""):
     css = rel_url(current_file, OUT / "assets/site.css") + f"?v={ASSET_VERSION}"
     js = rel_url(current_file, OUT / "assets/site.js") + f"?v={ASSET_VERSION}"
     katex = "https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"
@@ -1270,9 +1270,11 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
     version = "20261127-graph-day1" if feature == "article-graph" else ASSET_VERSION
     feature_css = f'<link rel="stylesheet" href="/assets/{feature}.css?v={version}">' if feature else ""
     feature_js = f'<script type="module" src="/assets/{feature}.js?v={version}"></script>' if feature else ""
-    reader_head = ('<link rel="alternate" type="text/markdown" href="index.md">'
-                   '<link rel="stylesheet" href="/assets/markdown-tools.css?v=2">') if reader else ""
-    reader_js = '<script defer src="/assets/markdown-tools.js?v=1"></script>' if reader else ""
+    reader_head = '<link rel="alternate" type="text/markdown" href="index.md">' if markdown_kind else ""
+    reader_js = ""
+    if markdown_kind == "post":
+        reader_head += '<link rel="stylesheet" href="/assets/markdown-tools.css?v=2">'
+        reader_js = '<script defer src="/assets/markdown-tools.js?v=1"></script>'
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -1555,14 +1557,12 @@ def render_timeline_page(entry, lang):
       <nav class="history-nav" aria-label="{"按年份跳转" if zh else "Jump to year"}">
         <div class="history-scale">{"".join(bands)}</div>
       </nav>
-      {reader_tools(lang)}
       <div class="history-log"><div class="history-spine" aria-hidden="true"><i></i></div>{"".join(groups)}</div>
-      {reader_tools(lang)}
     </main>
     """
     desc = ("从 2017 年建站至今，按时间了解 OmegaXYZ 的重要更新、内容改版和站点迁移。"
             if lang == "zh" else "Follow the history of OmegaXYZ from its launch in 2017 through site migrations, redesigns and publishing milestones.")
-    return layout(current, lang, title, body, desc, entry_path(entry, other), feature="history", reader=True)
+    return layout(current, lang, title, body, desc, entry_path(entry, other), feature="history", markdown_kind="page")
 
 
 def entry_term_keys(entry):
@@ -1673,6 +1673,8 @@ def render_entry(entry, lang, legacy, site):
     term_links = render_term_pills(entry, lang, current, 8, 12)
     meta_html = entry_meta_html(entry, lang, include_author=entry.get("type") == "post")
     related = render_related_posts(entry, site, lang, current)
+    markdown_kind = entry["type"] if syndication.editorial(entry) else ""
+    tools = reader_tools(lang) if markdown_kind == "post" else ""
     comments = render_comments(entry, lang)
     live_comments = render_giscus(entry, lang)
     og_image = entry.get("thumbnail") or first_image(entry)
@@ -1708,9 +1710,9 @@ def render_entry(entry, lang, legacy, site):
         <div class="meta">{meta_html}</div>
         <h1>{esc(title)}</h1>
         <div class="terms">{term_links}</div>
-        {f'<div class="reader-toolbar">{reader_tools(lang)}</div>' if syndication.editorial(entry) else ""}
+        {f'<div class="reader-toolbar">{tools}</div>' if tools else ""}
         <div class="article-content">{content}</div>
-        {reader_tools(lang) if syndication.editorial(entry) else ""}
+        {tools}
         {live_comments}
         {comments}
       </article>
@@ -1719,7 +1721,7 @@ def render_entry(entry, lang, legacy, site):
     <script type="application/ld+json">{ld_json}</script>
     """
     return layout(current, lang, title, body, excerpt, entry_path(entry, other), article_assets=True, image=og_image,
-                  feature="article-contents" if entry.get("type") == "post" else "", reader=syndication.editorial(entry))
+                  feature="article-contents" if entry.get("type") == "post" else "", markdown_kind=markdown_kind)
 
 
 def render_comment_entry(entry, lang):
@@ -1845,11 +1847,11 @@ def render_friends_entry(entry, lang):
         </div>
         <nav class="directory-channels" aria-label="{'友链分组' if lang == 'zh' else 'Link groups'}">{''.join(channels)}</nav>
       </div></header>
-      <div class="wrap directory-body">{reader_tools(lang)}{''.join(sections)}{reader_tools(lang)}</div>
+      <div class="wrap directory-body">{''.join(sections)}</div>
     </main>
     """
     body = "\n".join(line.rstrip() for line in body.splitlines())
-    return layout(current, lang, title, body, desc, entry_path(entry, other), reader=True)
+    return layout(current, lang, title, body, desc, entry_path(entry, other), markdown_kind="page")
 
 
 def render_makefriends_entry(entry, lang):
@@ -1904,7 +1906,6 @@ def render_makefriends_entry(entry, lang):
         <h1>{esc(title)}</h1>
         <p>{esc(intro)}</p>
       </section>
-      {reader_tools(lang)}
       <section class="makefriends-grid" aria-label="{esc(checklist_title)}">
         <article class="makefriends-card">
           <span>{esc(site_name)}</span>
@@ -1932,13 +1933,12 @@ def render_makefriends_entry(entry, lang):
         </div>
         <ol>{submit_html}</ol>
       </section>
-      {reader_tools(lang)}
       {live_comments}
       {archived_comments}
     </main>
     """
     body = "\n".join(line.rstrip() for line in body.splitlines())
-    return layout(current, lang, title, body, desc, entry_path(entry, other), reader=True)
+    return layout(current, lang, title, body, desc, entry_path(entry, other), markdown_kind="page")
 
 
 COMMENT_EMOJIS = [

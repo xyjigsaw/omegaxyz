@@ -54,7 +54,9 @@ def main():
                 md = (folder / "index.md").read_text(encoding="utf-8")
                 assert md.startswith("# ") and f"<{SITE_URL}{path}>" in md
                 page = (folder / "index.html").read_text(encoding="utf-8")
-                assert page.count("data-md-copy") == 2 and 'type="text/markdown" href="index.md"' in page, path
+                expected = 2 if row["kind"] == "post" else 0
+                assert page.count("data-md-copy") == page.count('<a type="text/markdown" href="index.md">') == expected, path
+                assert '<link rel="alternate" type="text/markdown" href="index.md">' in page, path
                 documents.add(SITE_URL + path)
         rss = ElementTree.parse(OUT / lang / "rss.xml")
         atom = ElementTree.parse(OUT / lang / "atom.xml")
