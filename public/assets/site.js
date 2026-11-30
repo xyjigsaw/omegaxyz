@@ -401,8 +401,10 @@
       const layoutEl = box.closest(".layout");
       const tocBox = box.closest(".side-box") || box;
       tocBox.remove();
-      if (sidebar && !sidebar.children.length) sidebar.remove();
-      if (layoutEl && (!sidebar || !sidebar.children.length)) layoutEl.classList.add("layout-solo");
+      if (sidebar && !sidebar.children.length) {
+        sidebar.remove();
+        layoutEl?.classList.add("layout-solo");
+      }
       return;
     }
     const root = document.createElement("ol");

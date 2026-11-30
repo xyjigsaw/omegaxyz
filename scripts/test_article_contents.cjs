@@ -13,6 +13,27 @@ async function check(browser, lang, width, colorScheme) {
     p.on("pageerror", e => errors.push(e.message));
     await p.route("**/*", r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
     const visit = path => p.goto(new URL(lang + "/" + path, base).href);
+    await visit("2018/01/14/sci-hub/");
+    assert.equal(await p.locator(".layout.layout-solo").count(), 0, "A surviving related sidebar must retain its column");
+    assert.equal(await p.locator(".sidebar .related-box").count(), 1);
+    if (width > 980) {
+      const body = await p.locator(".article").boundingBox(), sidebar = await p.locator(".sidebar").boundingBox();
+      assert.ok(body.width > sidebar.width && body.x + body.width <= sidebar.x);
+    }
+    if (lang === "en") {
+      assert.equal(await p.locator(".article h1").count(), 1);
+      const headings = p.locator(".article-content h2");
+      const toc = p.locator(".sidebar [data-toc] a");
+      assert.equal(await headings.count(), 5);
+      assert.deepEqual(await toc.evaluateAll(as => as.map(a => a.hash.slice(1))),
+        await headings.evaluateAll(hs => hs.map(h => h.id)));
+      assert.equal(await p.locator(".article-content figure img[alt]:not([alt=''])").count(), 5);
+      if (width <= 980) {
+        await p.locator(".contents-trigger").click();
+        await p.getByRole("dialog").locator("a").first().click();
+        assert.equal(new URL(p.url()).hash, "#" + await headings.first().getAttribute("id"));
+      }
+    }
     await visit(post);
     const buttons = p.locator(".article-reading-controls button:visible");
     const wide = p.getByRole("button", {name: lang === "en" ? "Wide view" : "宽屏阅读", exact: true});
@@ -91,7 +112,7 @@ async function check(browser, lang, width, colorScheme) {
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROME_PATH || undefined});
   try {
-    for (const [lang, width, theme] of [["zh",390,"light"],["en",320,"dark"],["en",768,"light"],["zh",1366,"dark"]]) {
+    for (const [lang, width, theme] of [["zh",390,"light"],["en",320,"dark"],["en",669,"light"],["zh",1366,"dark"],["en",1280,"light"]]) {
       await check(browser, lang, width, theme);
       console.log(lang, width, theme, "article contents passed");
     }
