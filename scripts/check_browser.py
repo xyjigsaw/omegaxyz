@@ -33,14 +33,19 @@ def main():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         env = dict(os.environ, SITE_PREVIEW=f"http://127.0.0.1:{server.server_port}/", SITE_OUTPUT=str(output))
+        failures = []
         try:
             for script in sorted((ROOT / "scripts").glob("test_*.cjs"),
                                  key=lambda p: (p.name != "test_site_layout.cjs", p.name)):
                 print(f"Checking {script.name}", flush=True)
-                subprocess.run(["node", str(script)], cwd=ROOT, env=env, check=True, timeout=1200)
+                result = subprocess.run(["node", str(script)], cwd=ROOT, env=env, timeout=1200)
+                if result.returncode:
+                    failures.append(script.name)
         finally:
             server.shutdown()
             thread.join()
+        if failures:
+            raise SystemExit("Browser checks failed: " + ", ".join(failures))
 
 
 if __name__ == "__main__":

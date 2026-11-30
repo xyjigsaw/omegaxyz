@@ -1204,6 +1204,11 @@ a.pill:hover {
   .archive-page > .section-head .archive-count { grid-row:1; }
   .archive-page .section-head .archive-description { grid-column:1 / -1; }
 }
+@media(max-width:360px) {
+  .archive-graph-link { width:44px; flex:none; justify-content:center; padding:0; }
+  .archive-graph-link b { display:none; }
+  .archive-page .archive-count { column-gap:6px; }
+}
 .archive-count {
   display: inline-flex;
   align-items: center;
