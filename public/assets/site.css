@@ -1370,9 +1370,11 @@ a.pill:hover {
   grid-template-columns: 116px minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
+  overflow-wrap: anywhere;
   padding: 20px 0;
   border-bottom: 1px solid var(--line);
 }
+.archive-item > div { min-width: 0; }
 .archive-index .archive-item:first-child { border-top: 1px solid var(--line); }
 .archive-item-meta {
   align-content: start;
@@ -1874,9 +1876,10 @@ a.friend-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--
 
 @media (640px < width <= 62em) {
   .nav { gap: 12px; }
-  .nav-links { flex-wrap: nowrap; }
+  .nav-links { flex: none; flex-wrap: nowrap; }
   .nav-links :is(.nav-item, .icon-button) {
-    flex: 0 0 44px;
+    flex: none;
+    width: 44px;
     height: 44px;
     justify-content: center;
     padding: 0;
@@ -2002,10 +2005,6 @@ a.friend-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--
     grid-template-columns: 1fr;
     gap: 4px;
   }
-  .archive-item-meta,
-  .archive-item h2,
-  .archive-item p,
-  .archive-item .terms { min-width: 0; overflow-wrap: anywhere; }
 
   .article h1 { font-size: 1.85rem; }
   .article-content { font-size: 1rem; line-height: 1.78; }
