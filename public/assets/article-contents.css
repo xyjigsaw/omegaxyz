@@ -69,3 +69,7 @@ html:has(.article-contents-sheet[open]) { overflow: hidden; }
 @media (max-width: 980px) and (prefers-reduced-motion: reduce) {
   html:has([data-mobile-contents]) { scroll-behavior: auto; }
 }
+@media (max-width: 360px) {
+  [data-mobile-contents] .article-reading-controls .contents-trigger { width:44px; padding:0; justify-content:center; }
+  .contents-trigger span { display:none; }
+}

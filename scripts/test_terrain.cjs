@@ -66,16 +66,26 @@ async function exercise(browser, mobile) {
     await drag(); await reset.click(); await p.waitForTimeout(120);
     assert.equal((await fingerprints(canvas)).alpha, first.alpha, "reset restores the initial camera");
     await drag();
-    // Locate a real summit via its projected label, without importing scene internals.
-    const peaks = p.locator(".category-cloud [data-peak]");
-    await peaks.first().evaluate(a => a.focus({preventScroll:true}));
-    await p.waitForTimeout(100);
-    const target = await label.evaluate(a => {
-      const r = a.getBoundingClientRect();
-      return {href:a.href,x:r.left-3,y:r.bottom+2};
-    });
-    assert.equal(target.href, await peaks.first().evaluate(a=>a.href));
-    assert.ok(await p.evaluate(({x,y}) => document.elementFromPoint(x,y)?.tagName === "CANVAS", target));
+    // Labels are clamped to the stage and their length depends on the system font.
+    // Discover a visible hit via the real hover picker, away from link hit boxes.
+    await canvas.scrollIntoViewIfNeeded();
+    const bounds = await canvas.boundingBox();
+    let target;
+    for (const fy of [.55,.45,.6,.4,.65,.5,.35,.7]) {
+      for (const fx of [.5,.4,.6,.3,.7,.2,.8]) {
+        const x = Math.round(bounds.x + bounds.width * fx), y = Math.round(bounds.y + bounds.height * fy);
+        await p.mouse.move(x,y);
+        const hit = await canvas.evaluate(async (el,{x,y}) => {
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return el.style.cursor === "pointer" && [-16,0,16].every(dx => [-16,0,16]
+            .every(dy => document.elementFromPoint(x+dx,y+dy) === el));
+        }, {x,y});
+        if (hit) { target = {x,y,href:await label.evaluate(a=>a.href)}; break; }
+      }
+      if (target) break;
+    }
+    assert.ok(target, "a visible mountain on the rotated canvas can be picked");
+    assert.ok(await p.locator(".category-cloud [data-peak]").evaluateAll((as,href)=>as.some(a=>a.href===href),target.href));
     await Promise.all([p.waitForURL(target.href), mobile ? p.touchscreen.tap(target.x,target.y) : p.mouse.click(target.x,target.y)]);
     await p.goto(home); await canvas.waitFor();
     const slider=p.locator("#terrain-year");
