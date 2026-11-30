@@ -86,7 +86,16 @@ async function exercise(browser, mobile) {
     }
     assert.ok(target, "a visible mountain on the rotated canvas can be picked");
     assert.ok(await p.locator(".category-cloud [data-peak]").evaluateAll((as,href)=>as.some(a=>a.href===href),target.href));
-    await Promise.all([p.waitForURL(target.href), mobile ? p.touchscreen.tap(target.x,target.y) : p.mouse.click(target.x,target.y)]);
+    const events=[];
+    await p.exposeFunction("recordTerrainInput",event=>events.push(event));
+    await p.evaluate(()=>{
+      for(const name of ["pointerdown","pointerup","pointercancel","click"]) {
+        document.addEventListener(name,e=>window.recordTerrainInput([name,e.target.tagName,e.clientX,e.clientY]),true);
+      }
+    });
+    try {
+      await Promise.all([p.waitForURL(target.href,{timeout:10000}), mobile ? p.touchscreen.tap(target.x,target.y) : p.mouse.click(target.x,target.y)]);
+    } catch (err) { throw Error("Terrain navigation: "+JSON.stringify({target,actual:p.url(),events}),{cause:err}); }
     await p.goto(home); await canvas.waitFor();
     const slider=p.locator("#terrain-year");
     const latest=await slider.getAttribute("max"), firstYear=await slider.getAttribute("min");

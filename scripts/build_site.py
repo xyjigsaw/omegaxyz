@@ -1286,7 +1286,7 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
     reader_head = '<link rel="alternate" type="text/markdown" href="index.md">' if markdown_kind else ""
     reader_js = ""
     if markdown_kind == "post":
-        reader_head += '<link rel="stylesheet" href="/assets/markdown-tools.css?v=2">'
+        reader_head += f'<link rel="stylesheet" href="/assets/markdown-tools.css?v={ASSET_VERSION}">'
         reader_js = '<script defer src="/assets/markdown-tools.js?v=1"></script>'
     return f"""<!doctype html>
 <html lang="{lang}">

@@ -625,7 +625,11 @@ function terrain(T, scene, camera, invalidate) {
   },options);
   plate.addEventListener("pointerup",e=>{
     if(press?.id!==e.pointerId)return;
-    move(e);const tap=!press.drag;release();canClick=tap;
+    move(e);const tap=!press.drag, touchCanvas=e.pointerType==="touch" && press.target===canvas;
+    release();canClick=tap && !touchCanvas;
+    // A synthesized touch click may be shifted toward a nearby link. Pick at
+    // the actual finger position; the movable label keeps its native link.
+    if(tap && touchCanvas){const p=picked(e);if(p)location.assign(p.link.href);}
   },options);
   for(const event of ["pointercancel","lostpointercapture"])
     plate.addEventListener(event,e=>{if(press?.id===e.pointerId)release();},options);
