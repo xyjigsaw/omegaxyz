@@ -472,6 +472,7 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.01em; }
 }
 .home-tab:hover { color: var(--ink); }
 .home-tab.is-active { background: var(--fill); color: var(--ink); }
+.home-list-status:not(:empty) { margin-bottom: 10px; color: var(--muted); font-size: .86rem; }
 [data-home-latest] .section-head { align-items: center; }
 .band[data-home-latest] { border-top: 0; }
 
@@ -952,6 +953,13 @@ a.pill:hover {
 .article-wide .sidebar {
   position: static;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.post-discussion { min-width: 0; }
+@media (width > 980px) {
+  .layout.post-with-discussion { row-gap: 0; }
+  .post-with-discussion:not(.article-wide) > .sidebar { grid-column: 2; grid-row: 1 / span 2; }
+  .post-with-discussion > .post-discussion { grid-column: 1; grid-row: 2; }
+  .post-with-discussion.article-wide > .sidebar { grid-row: 3; margin-top: 48px; }
 }
 .side-box[hidden], [data-toc][hidden] { display: none; }
 .term-index-sub { margin-top: 34px; }
@@ -1871,6 +1879,7 @@ a.friend-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sidebar { position: static; }
+  .post-discussion > .comments:first-child { margin-top: 0; }
   .side-box { padding-left: 14px; }
 }
 

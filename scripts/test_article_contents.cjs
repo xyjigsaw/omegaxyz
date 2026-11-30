@@ -17,6 +17,20 @@ async function check(browser, lang, width, colorScheme) {
     const buttons = p.locator(".article-reading-controls button:visible");
     const wide = p.getByRole("button", {name: lang === "en" ? "Wide view" : "宽屏阅读", exact: true});
     const trigger = p.getByRole("button", {name: lang === "en" ? "Contents" : "目录", exact: true});
+    const related = p.locator(".related-box");
+    const checkPlacement = async compact => {
+      assert.equal(await related.count(), 1);
+      assert.ok(await related.isVisible());
+      const rects = await p.evaluate(() => [".article", ".related-box", ".post-discussion > .comments"]
+        .map(s => document.querySelector(s).getBoundingClientRect().toJSON()));
+      const [article, recommendations, comments] = rects;
+      if (compact) {
+        assert.ok(article.bottom <= recommendations.top && recommendations.bottom <= comments.top);
+      } else {
+        assert.ok(article.right <= recommendations.left && article.bottom <= comments.top);
+      }
+    };
+    await checkPlacement(width <= 980);
     if (width > 980) {
       await wide.click();
       assert(await p.locator(".layout.article-wide").count());
@@ -57,11 +71,17 @@ async function check(browser, lang, width, colorScheme) {
     await wide.waitFor();
     await sheet.waitFor({state: "hidden"});
     assert(await p.locator("[data-toc]").isVisible());
+    await checkPlacement(false);
     await p.setViewportSize({width, height: 844});
     await visit("2022/01/13/contrastive_learning_python/");
     await p.locator('[data-mobile-contents="empty"]').waitFor();
     assert.equal(await buttons.count(), 0);
     assert(await p.locator(".related-box").isVisible());
+    await checkPlacement(true);
+    await visit("2019/01/21/matlab-tsp-all/");
+    assert.ok(await p.locator(".archived-comments .comment").count() > 100);
+    assert.equal(await p.locator("[data-toc]:visible").count(), 0);
+    await checkPlacement(true);
     await visit("archive/");
     assert.equal(await p.locator('script[src*="/article-contents.js"]').count(), 0);
     assert.deepEqual(errors, []);

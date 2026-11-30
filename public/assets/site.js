@@ -731,16 +731,21 @@
         return url;
       };
       const syncLanguageLink = () => { if (switcher) switcher.href = searchUrl(switcher.href).href; };
+      const syncSearchUrl = () => {
+        const next = searchUrl(location.href).href;
+        if (next !== location.href) history.replaceState(history.state, "", next);
+        syncLanguageLink();
+      };
       syncLanguageLink();
-      input.addEventListener("input", syncLanguageLink);
+      input.addEventListener("input", e => { if (!e.isComposing) syncSearchUrl(); });
+      input.addEventListener("compositionend", syncSearchUrl);
       search.addEventListener("formdata", (event) => {
         if (kind !== "all") event.formData.set("type", kind);
       });
       for (const button of filters) button.addEventListener("click", () => {
         selectKind(button.dataset.searchKind);
         if (state === "ready" && input.value.trim()) showKind();
-        history.replaceState(history.state, "", searchUrl(location.href));
-        syncLanguageLink();
+        syncSearchUrl();
       });
       if (input.value) loadIndex();
     }
@@ -767,8 +772,17 @@
     const SHOW = 9;
     let pool = null;
     let loading = null;
+    let selection = 0;
     const buttons = latestSection.querySelectorAll("[data-home-mode]");
-    const setActive = (mode) => buttons.forEach((b) => b.classList.toggle("is-active", b.dataset.homeMode === mode));
+    const status = document.createElement("div");
+    status.className = "home-list-status";
+    status.setAttribute("role", "status");
+    list.before(status);
+    const setActive = (mode) => buttons.forEach(b => {
+      const active = b.dataset.homeMode === mode;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
     const showRandom = (rows) => {
       const idx = pickIndices(rows.length, SHOW, true);
       list.innerHTML = Array.from(idx).map((i) => rows[i]).join("");
@@ -776,7 +790,14 @@
     const loadPool = () => {
       if (pool) return Promise.resolve(pool);
       if (!dataUrl) return Promise.reject();
-      if (!loading) loading = fetch(dataUrl).then((r) => r.json()).then((rows) => { pool = rows; return rows; });
+      if (!loading) loading = fetch(dataUrl).then(r => {
+        if (!r.ok) throw Error("Shuffle unavailable");
+        return r.json();
+      }).then(rows => {
+        if (!Array.isArray(rows) || !rows.length) throw Error("Empty shuffle list");
+        pool = rows;
+        return pool;
+      }).finally(() => { loading = null; });
       return loading;
     };
     // Warm the shuffle data in the background so the first "随机" click is instant.
@@ -784,12 +805,26 @@
     if ("requestIdleCallback" in window) requestIdleCallback(prefetch, { timeout: 3000 });
     else window.addEventListener("load", () => setTimeout(prefetch, 1000), { once: true });
     buttons.forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
+        const current = ++selection;
         const mode = btn.dataset.homeMode;
-        setActive(mode);
-        if (mode !== "random") { list.innerHTML = baked; return; }
-        if (pool) { showRandom(pool); return; }
-        loadPool().then(showRandom).catch(() => {});
+        status.textContent = "";
+        if (mode !== "random") {
+          list.innerHTML = baked;
+          setActive("latest");
+          return;
+        }
+        if (!pool) status.textContent = root.lang === "en" ? "Loading…" : "正在加载…";
+        try {
+          const rows = pool || await loadPool();
+          if (current !== selection) return;
+          showRandom(rows);
+          setActive("random");
+          status.textContent = "";
+        } catch {
+          if (current === selection) status.textContent = root.lang === "en"
+            ? "Could not load notes. Select Shuffle to retry." : "未能加载笔记，请再点一次「随机」。";
+        }
       });
     });
   }

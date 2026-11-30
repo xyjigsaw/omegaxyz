@@ -24,7 +24,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261130-archive-wrap"
+ASSET_VERSION = "20261130-reader-paths"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1466,9 +1466,9 @@ def render_home(site, lang, current=None):
       <section class="band" data-home-latest data-home-data="{home_data_url}">
         <div class="section-head">
           <h2>{esc(t['latest'])}</h2>
-          <div class="home-tabs" role="tablist">
-            <button class="home-tab is-active" type="button" data-home-mode="latest">{esc(t['tab_latest'])}</button>
-            <button class="home-tab" type="button" data-home-mode="random">{esc(t['tab_random'])}</button>
+          <div class="home-tabs" role="group" aria-label="{esc(t['latest'])}">
+            <button class="home-tab is-active" type="button" data-home-mode="latest" aria-pressed="true">{esc(t['tab_latest'])}</button>
+            <button class="home-tab" type="button" data-home-mode="random" aria-pressed="false">{esc(t['tab_random'])}</button>
           </div>
         </div>
         <div class="latest-list" data-home-list>{latest_rows}</div>
@@ -1675,8 +1675,7 @@ def render_entry(entry, lang, legacy, site):
     related = render_related_posts(entry, site, lang, current)
     markdown_kind = entry["type"] if syndication.editorial(entry) else ""
     tools = reader_tools(lang) if markdown_kind == "post" else ""
-    comments = render_comments(entry, lang)
-    live_comments = render_giscus(entry, lang)
+    discussion = render_giscus(entry, lang) + render_comments(entry, lang)
     og_image = entry.get("thumbnail") or first_image(entry)
     ld = {
         "@context": "https://schema.org",
@@ -1697,6 +1696,9 @@ def render_entry(entry, lang, legacy, site):
     page_class = {"comment": " donate-page"}.get(slug, "")
     if is_privacy_page:
         page_class += " layout-solo privacy-page"
+    split_discussion = bool(related and discussion and not is_privacy_page)
+    if split_discussion:
+        page_class += " post-with-discussion"
     sidebar_html = ""
     if not is_privacy_page:
         sidebar_html = f"""
@@ -1713,10 +1715,10 @@ def render_entry(entry, lang, legacy, site):
         {f'<div class="reader-toolbar">{tools}</div>' if tools else ""}
         <div class="article-content">{content}</div>
         {tools}
-        {live_comments}
-        {comments}
+        {"" if split_discussion else discussion}
       </article>
       {sidebar_html}
+      {f'<div class="post-discussion">{discussion}</div>' if split_discussion else ""}
     </main>
     <script type="application/ld+json">{ld_json}</script>
     """

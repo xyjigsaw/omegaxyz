@@ -134,6 +134,16 @@ async function exercise(browser, lang) {
       }
     }
     await type("page").click();
+    const historyLength = await p.evaluate(() => history.length);
+    await box.fill("MATLAB");
+    await p.waitForURL(u => u.searchParams.get("q") === "MATLAB" && u.searchParams.get("type") === "page");
+    assert.equal(await p.evaluate(() => history.length), historyLength);
+    await p.reload();
+    assert.equal(await box.inputValue(), "MATLAB");
+    assert.equal(await type("page").getAttribute("aria-pressed"), "true");
+    await box.fill("");
+    await p.waitForURL(u => !u.searchParams.has("q") && u.searchParams.get("type") === "page");
+    assert.equal(new URL(await p.locator(".nav-lang").evaluate(a => a.href)).searchParams.has("q"), false);
     const pages = index.filter(r => r.kind === "page");
     const onlyPostTitle = index.find(r => r.kind === "post" && r.title.length > 4 &&
       !pages.some(page => [page.title,page.excerpt,page.tags].some(s => s.toLowerCase().includes(r.title.toLowerCase())))).title;

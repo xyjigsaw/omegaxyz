@@ -13,9 +13,9 @@ function adapt() {
   }
   if (!controls || layout.hasAttribute("data-mobile-contents") || !window.HTMLDialogElement?.prototype.showModal) return;
   const headings = [...layout.querySelectorAll(".article-content :is(h2, h3)[id]")].filter(h => h.textContent.trim());
-  const panel = layout.querySelector("[data-toc]")?.closest(".side-box");
-  layout.dataset.mobileContents = headings.length && panel ? "ready" : "empty";
-  if (panel) panel.classList.add("desktop-contents-panel");
+  const panels = [...layout.querySelectorAll("[data-toc]")].map(toc => toc.closest(".side-box")).filter(Boolean);
+  layout.dataset.mobileContents = headings.length && panels.length ? "ready" : "empty";
+  panels.forEach(panel => panel.classList.add("desktop-contents-panel"));
   if (layout.dataset.mobileContents === "empty") return;
 
   const trigger = document.createElement("button");
