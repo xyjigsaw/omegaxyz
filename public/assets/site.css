@@ -1085,7 +1085,8 @@ a.pill:hover {
 .article-content iframe,
 .article-content embed,
 .article-content object { width: 100%; max-width: 100%; }
-.article-content .katex-display {
+.article-content .katex-display,
+.article-content .MathJax_SVG_Display {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1107,6 +1108,8 @@ a.pill:hover {
   gap: 18px;
 }
 .side-box {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0 0 0 16px;
   border-left: 1px solid var(--line);
 }

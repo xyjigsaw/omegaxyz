@@ -390,12 +390,20 @@
   document.querySelectorAll("[data-toc]").forEach((box) => {
     const content = document.querySelector(".article-content");
     if (!content) return;
-    const allHeadings = Array.from(content.querySelectorAll("h2, h3"));
-    // Assign IDs before filtering so existing subsection links remain stable.
-    allHeadings.forEach((heading, index) => {
-      if (!heading.id) heading.id = "section-" + (index + 1);
+    // Old WordPress bodies also use h1 for sections. Keep the h2/h3 numbering
+    // independent so their previously shared #section-N links continue to work.
+    let section = 0, legacy = 0;
+    const headings = [...content.querySelectorAll("h1,h2,h3")].filter(h => {
+      const id = h.tagName === "H1" ? "heading-" + (++legacy) : "section-" + (++section);
+      if (!h.textContent.trim() || h.closest("pre, code, template, nav, [hidden]")) return false;
+      if (!h.id) {
+        let unique = id, suffix = 1;
+        while (document.getElementById(unique)) unique = id + "-" + (++suffix);
+        h.id = unique;
+      }
+      h.dataset.readerHeading = "";
+      return true;
     });
-    const headings = allHeadings;
     if (!headings.length) {
       const sidebar = box.closest(".sidebar");
       const layoutEl = box.closest(".layout");
@@ -417,7 +425,7 @@
       link.href = "#" + heading.id;
       link.textContent = heading.textContent;
       item.appendChild(link);
-      if (heading.tagName === "H2") {
+      if (heading.tagName !== "H3") {
         parentItem = item;
         subList = null;
         root.appendChild(item);

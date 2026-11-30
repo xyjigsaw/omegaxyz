@@ -43,6 +43,14 @@ class Publishing(unittest.TestCase):
         p.write_text(body, encoding="utf-8")
         return p
 
+    def test_retired_formula_cache_falls_back_to_tex(self):
+        img = '<img src="https://omegaxyz.com/wp-content/ql-cache/x.svg" class="ql-img-inline-formula" alt="a &lt; b">'
+        rewrite = lambda tag: site.rewrite_content(tag, "en", self.out / "en/index.html", {})
+        self.assertEqual(rewrite(img), r"\(a &lt; b\)")
+        self.assertEqual(rewrite(img.replace("inline-formula", "displayed-equation")), r"\[a &lt; b\]")
+        self.assertIn("<img", rewrite(img.replace("omegaxyz.com", "example.com")))
+        self.assertIn("<img", rewrite(img.replace("ql-img-inline-formula", "photo")))
+
     def test_invalid_primary_leaves_last_build_in_place(self):
         self.out.mkdir()
         stamp = self.out / "index.html"

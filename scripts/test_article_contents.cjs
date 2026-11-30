@@ -13,7 +13,19 @@ async function check(browser, lang, width, colorScheme) {
     p.on("pageerror", e => errors.push(e.message));
     await p.route("**/*", r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
     const visit = path => p.goto(new URL(lang + "/" + path, base).href);
+    await visit("2023/01/16/three-body-movie-universe/");
+    assert.equal(await p.locator(".article-content h1").first().getAttribute("id"), "heading-1");
+    assert.equal(await p.locator(".article-content h2").first().getAttribute("id"), "section-1");
     await visit("2018/01/14/sci-hub/");
+    if (lang === "zh") {
+      assert.equal(await p.locator(".sidebar [data-toc] a").count(), 5, "Legacy h1-only body has an outline");
+      if (width <= 980) {
+        await p.locator(".contents-trigger").click();
+        assert.equal(await p.getByRole("dialog").locator("a").count(), 5);
+        await p.getByRole("dialog").locator("a").first().click();
+        assert.equal(new URL(p.url()).hash, "#heading-1");
+      }
+    }
     assert.equal(await p.locator(".layout.layout-solo").count(), 0, "A surviving related sidebar must retain its column");
     assert.equal(await p.locator(".sidebar .related-box").count(), 1);
     if (width > 980) {

@@ -28,13 +28,30 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           python -m pip install -r requirements-build.txt
-          python scripts/test_taxonomy.py
-          python scripts/test_article_graph.py
-          python scripts/test_publish.py
-          python scripts/test_syndication.py
+          python -m unittest discover -s scripts -p 'test_*.py'
           WRITE_FEED_STATE=1 python scripts/build_site.py
           python scripts/check_site_indexes.py
           python scripts/generate_media_manifest.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Check published layouts and reader interactions
+        timeout-minutes: 25
+        env:
+          SITE_AUDIT_REPORT: ${{ runner.temp }}/reader-audit.json
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+          python scripts/check_browser.py
+      - name: Keep the per-page audit report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-audit
+          path: ${{ runner.temp }}/reader-audit.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Archive processed markdown & commit generated updates
         run: |
           git config user.name "github-actions[bot]"

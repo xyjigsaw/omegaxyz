@@ -24,7 +24,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261130-sidebar-toc"
+ASSET_VERSION = "20261130-reader-audit"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -268,6 +268,8 @@ def load_site():
     site = json.loads(DATA.read_text(encoding="utf-8"))
     extras = load_extra_entries() + load_markdown_entries()
     if extras:
+        for entry in extras:
+            entry["_authored"] = True
         extra_urls = {entry["url"] for entry in extras}
         site["entries"] = extras + [entry for entry in site["entries"] if entry.get("url") not in extra_urls]
     site["entries"] = [
@@ -1008,6 +1010,17 @@ def append_img_class(attrs, class_name):
 
 def enhance_img_tag(match):
     attrs = match.group(1).rstrip().removesuffix("/").rstrip()
+    # The WordPress QuickLaTeX cache was not migrated. Its alt carries the source.
+    if "/wp-content/ql-cache/" in attrs:
+        src = urlparse(img_attr(attrs, "src"))
+        classes = img_attr(attrs, "class").split()
+        formula = html.unescape(img_attr(attrs, "alt")).strip()
+        if (formula and src.hostname in (None, "omegaxyz.com", "www.omegaxyz.com")
+                and src.path.startswith("/wp-content/ql-cache/")):
+            if "ql-img-inline-formula" in classes:
+                return r"\(" + html.escape(formula, quote=False) + r"\)"
+            if "ql-img-displayed-equation" in classes:
+                return r"\[" + html.escape(formula, quote=False) + r"\]"
     if not re.search(r"\bloading=", attrs, flags=re.I):
         attrs += ' loading="lazy"'
     if not re.search(r"\bdecoding=", attrs, flags=re.I):
@@ -1713,7 +1726,7 @@ def render_entry(entry, lang, legacy, site):
         <h1>{esc(title)}</h1>
         <div class="terms">{term_links}</div>
         {f'<div class="reader-toolbar">{tools}</div>' if tools else ""}
-        <div class="article-content">{content}</div>
+        <div class="article-content"{' data-authored' if entry.get('_authored') else ''}>{content}</div>
         {tools}
         {"" if split_discussion else discussion}
       </article>

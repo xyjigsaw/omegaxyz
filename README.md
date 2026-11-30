@@ -205,7 +205,11 @@ python3 scripts/generate_media_manifest.py
 
 构建后运行 `python3 scripts/check_site_indexes.py` 可以检查 sitemap、规范地址、中英文互链、搜索索引和源站爬虫规则；GitHub Actions 发布前也会自动执行。
 
-可选：安装了 Playwright 和 Chromium 的机器，启动本地预览后运行 `node scripts/test_terrain.cjs` 和 `node scripts/test_article_graph.cjs`，可复测桌面及手机的年份回看、地形旋转、图谱点选、点击跳转及无 WebGL 回退。预览端口不是 4173 时，用 `SITE_PREVIEW` 指定地址。
+每次发布前，浏览器会按**本次构建的 sitemap 加上 404 页**逐页检查，不需要为新文章、独立页面、分类或标签手工添加网址。每页分别检查 390、669、1280 像素宽度下有无横向溢出，再按模板核对正文、目录锚点、推荐区位置、站点生成的链接和资源。此外还有单独的交互测试。构建、索引或浏览器检查不通过，就不部署这次更新。
+
+在 GitHub Actions 对应运行的 Artifacts 中下载 `reader-audit`，可以按网址查看结果。通过 Markdown 或 `extra_entries.json` 写的正文里，缺失的站内目标会阻止发布。旧站迁来的正文和读者评论中的失效链接、可能缺少说明的图片和需要确认的段落仅列为编辑提示，不删改原文。检查时隔离第三方脚本，不保证外站、CDN 或评论服务当时在线。
+
+换机器后不用在本地测试才能发文。要复现发布检查，在本地构建完成后运行 `npm ci`、`npx playwright install chromium` 和 `python3 scripts/check_browser.py`；最后一步会自动启动并关闭预览。需要保存报告时设置 `SITE_AUDIT_REPORT` 为输出文件路径。
 
 - `scripts/build_site.py` 读取 `data/site.json`
 - 合并 `content/extra_entries.json`
@@ -213,14 +217,7 @@ python3 scripts/generate_media_manifest.py
 - 生成中英文首页、文章页、页面索引、归档页、分类页、标签页、搜索索引、sitemap、robots 和 CNAME
 - `scripts/generate_media_manifest.py` 从生成后的 `docs/` 扫描 Cloudflare CDN 媒体 URL 清单
 
-`.github/workflows/static.yml` 会在每次 push 到 `master` 时执行：
-
-```bash
-python scripts/build_site.py
-python scripts/generate_media_manifest.py
-```
-
-然后把生成后的 `docs/` 作为 GitHub Pages artifact 发布。也就是说，日常更新内容不再需要本地构建并提交 `docs/`；需要预览或排查问题时再本地运行构建即可。
+`.github/workflows/static.yml` 会在每次 push 到 `master` 时运行单元测试、构建网站、生成媒体清单，再检查索引和页面；全部通过后才把生成的 `docs/` 作为 GitHub Pages artifact 发布。日常更新不用本地构建，也不要提交 `docs/`。
 
 如果 `data/media-cdn.json` 发生变化，workflow 会自动提交：
 
