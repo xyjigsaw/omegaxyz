@@ -194,14 +194,16 @@ async function exercise(browser, lang) {
       await ios.click();
       const tagged = await items.count();
       assert.ok(tagged > 0 && tagged < all);
-      await sort.selectOption("oldest");
+      const order = path.endsWith("/archive/") ? "comments" : "oldest";
+      await sort.selectOption(order);
       await query.fill("iOS");
       await p.waitForURL(u => u.searchParams.get("q") === "iOS");
       const shared = p.url();
-      assert.deepEqual(Object.fromEntries(new URL(shared).searchParams), {q:"iOS",tag:"ios",sort:"oldest"});
+      assert.deepEqual(Object.fromEntries(new URL(shared).searchParams), {q:"iOS",tag:"ios",sort:order});
       await p.reload();
       assert.equal(await ios.getAttribute("aria-pressed"),"true");
-      assert.equal(await sort.inputValue(),"oldest"); assert.equal(await query.inputValue(),"iOS");
+      assert.equal(await sort.inputValue(),order); assert.equal(await query.inputValue(),"iOS");
+      if (order === "comments") await checkCommentOrder();
       assert.equal(await items.count(), tagged);
       await ios.click();
       await p.waitForURL(u => !u.searchParams.has("tag"));
@@ -219,7 +221,20 @@ async function exercise(browser, lang) {
       assert.equal(new URL(p.url()).search,new URL(shared).search);
       assert.equal(await items.count(),tagged);
     }
-    await go(lang+"/archive/?category=tech");
+    async function checkCommentOrder() {
+      const rows = await p.locator("[data-archive-item]:visible").evaluateAll(els => els.map(el => ({
+        count: Number(el.querySelector(".meta-comments span").textContent), date: el.dataset.date
+      })));
+      assert.ok(rows.length > 0);
+      assert.deepEqual(rows, rows.slice().sort((a,b) => b.count-a.count || b.date.localeCompare(a.date)));
+    }
+    await go(lang+"/archive/");
+    const archiveSort = p.locator("[data-archive-sort]");
+    assert.equal(await archiveSort.inputValue(), "featured");
+    await archiveSort.selectOption({label: en ? "Most commented" : "评论最多"});
+    assert.equal(new URL(p.url()).searchParams.get("sort"), "comments");
+    await checkCommentOrder();
+    await go(lang+"/archive/?category=tech&sort=comments");
     assert.equal(await p.locator('[data-archive-kind="category"][data-archive-term="tech"]').getAttribute("aria-pressed"),"true");
     assert.deepEqual(await p.locator(".archive-filters").evaluate(el => [
       el.clientHeight, el.closest(".archive-filter-frame").nextElementSibling.className, el.contains(document.querySelector(".month-chart"))
@@ -252,12 +267,15 @@ async function exercise(browser, lang) {
     assert.equal(await visible.count(), Number(await bar.getAttribute("data-count")));
     assert.ok(await visible.evaluateAll((rows,m) => rows.every(row => row.dataset.date.startsWith(m+"-")),month));
     assert.equal(Number(await p.locator("[data-archive-count]").innerText()),await visible.count());
+    await checkCommentOrder();
     await p.reload();
     assert.equal(await bar.getAttribute("aria-pressed"),"true");
     await p.locator(".nav-lang").click();
     await p.locator('button[data-month][aria-pressed="true"]').waitFor();
     assert.equal(await year.inputValue(),month.slice(0,4));
     assert.equal(new URL(p.url()).searchParams.get("category"),"tech");
+    assert.equal(await archiveSort.inputValue(), "comments");
+    await checkCommentOrder();
     await bar.click();
     await p.waitForURL(u => !u.searchParams.has("month"));
     assert.equal(await visible.count(),total);

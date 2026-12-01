@@ -26,7 +26,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261130-reader-audit-2"
+ASSET_VERSION = "20261201-archive-comments"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -145,6 +145,7 @@ I18N = {
         "sort": "排序",
         "sort_newest": "最新优先",
         "sort_oldest": "最早优先",
+        "sort_comments": "评论最多",
         "sort_title": "标题 A-Z",
         "filter_all": "全部",
         "results": "篇文章",
@@ -199,6 +200,7 @@ I18N = {
         "sort": "Sort",
         "sort_newest": "Newest",
         "sort_oldest": "Oldest",
+        "sort_comments": "Most commented",
         "sort_title": "Title A-Z",
         "filter_all": "All",
         "results": "posts",
@@ -2217,6 +2219,7 @@ def render_archive(site, lang):
             <option value="featured">{esc(I18N[lang]["pinned_first"])}</option>
             <option value="newest">{esc(I18N[lang]["sort_newest"])}</option>
             <option value="oldest">{esc(I18N[lang]["sort_oldest"])}</option>
+            <option value="comments">{esc(I18N[lang]["sort_comments"])}</option>
             <option value="title">{esc(I18N[lang]["sort_title"])}</option>
           </select>
         </label>
@@ -2239,8 +2242,8 @@ def render_archive(site, lang):
       <p class="archive-empty" data-archive-empty hidden>{esc(I18N[lang]["no_results"])}</p>
     </main>
     """
-    desc = (f"浏览 OmegaXYZ 的 {len(posts)} 篇文章，按关键词、分类或标签筛选，并按日期或标题排序。"
-            if lang == "zh" else f"Browse {len(posts)} OmegaXYZ articles. Filter by keyword, category or tag, and sort by date or title.")
+    desc = (f"浏览 OmegaXYZ 的 {len(posts)} 篇文章，按关键词、分类或标签筛选，并按日期、评论数或标题排序。"
+            if lang == "zh" else f"Browse {len(posts)} OmegaXYZ articles. Filter by keyword, category or tag, and sort by date, comment count or title.")
     write(current, layout(current, lang, I18N[lang]["all_posts"], body, desc, archive_path("en" if lang == "zh" else "zh")))
     pages = max(1, math.ceil(len(posts) / 24))
     for page in range(2, pages + 1):
@@ -2262,6 +2265,7 @@ def render_archive_item(entry, lang, current, interactive=False):
         attrs = (
             f' data-archive-item data-title="{esc(entry[f"title_{lang}"].lower())}"'
             f' data-date="{esc(entry["date"])}" data-entry-type="{esc(entry["type"])}"'
+            f' data-comments="{entry_comment_count(entry)}"'
             f' data-pinned="{str(is_pinned(entry)).lower()}" data-pin-order="{post_pin_order(entry)}"'
             f' data-categories="{esc(category_slugs)}"'
             f' data-tags="{esc(tag_slugs)}"'

@@ -190,6 +190,7 @@
     const chips = archive.querySelectorAll("[data-archive-term]");
     const items = Array.from(list.children, (node) => ({
       node, search: node.dataset.search, date: node.dataset.date, title: node.dataset.title,
+      comments: Number(node.dataset.comments || 0),
       category: node.dataset.categories.split(/\s+/), tag: node.dataset.tags.split(/\s+/),
       pinned: node.dataset.pinned === "true", priority: Number(node.dataset.pinOrder || 0)
     }));
@@ -270,6 +271,7 @@
           if (a.pinned && a.priority !== b.priority) return a.priority - b.priority;
         }
         if (order === "oldest") return a.date.localeCompare(b.date);
+        if (order === "comments" && a.comments !== b.comments) return b.comments - a.comments;
         if (order === "title") return a.title.localeCompare(b.title, root.lang);
         return b.date.localeCompare(a.date);
       });
