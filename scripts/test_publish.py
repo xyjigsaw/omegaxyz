@@ -71,7 +71,23 @@ class Publishing(unittest.TestCase):
         self.assertEqual(first["title"], "Open > full size")
         self.assertTrue(all("target" not in a for a in rest))
         self.assertIn(internal + code + script, markup)
-        self.assertEqual(site.ExternalArticleLinks().apply(markup), markup)
+        self.assertEqual(site.ArticleLinks().apply(markup), markup)
+
+    def test_legacy_internal_targets_follow_rewritten_destination(self):
+        current = self.out / "zh/entry/index.html"
+        links = ["/", "../post/", "?year=2018", "#notes", "//www.omegaxyz.com/zh/",
+                 "https://en.omegaxyz.com/en/", "https://omegaxyz.com/old-post/"]
+        media = "https://omegaxyz.com/wp-content/uploads/2018/01/photo.jpg"
+        mail = "mailto:reader@example.org"
+        markup = "".join(f'<a target="_BLANK" rel="nofollow" href="{url}">link</a>' for url in [*links, media, mail])
+        result = site.rewrite_content(markup, "zh", current, {"old-post/": {"zh": "zh/new-post/"}})
+        parser = Links()
+        parser.feed(result)
+        internal, image, email = parser.anchors[:-2], *parser.anchors[-2:]
+        self.assertEqual([a["href"] for a in internal], links[:-1] + ["../new-post/index.html"])
+        self.assertTrue(all("target" not in a and a["rel"] == "nofollow" for a in internal))
+        self.assertEqual((image["href"], image["target"]), (site.CDN + "/2018/01/photo.jpg", "_blank"))
+        self.assertEqual((email["href"], email["target"]), (mail, "_BLANK"))
 
     def test_invalid_primary_leaves_last_build_in_place(self):
         self.out.mkdir()

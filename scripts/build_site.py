@@ -1067,8 +1067,8 @@ def dedupe_html_ids(markup):
     return re.sub(r'\bid=(["\'])(.*?)\1', repl, markup, flags=re.I)
 
 
-class ExternalArticleLinks(HTMLParser):
-    """Patch only external anchor start tags; keep legacy HTML and code samples intact."""
+class ArticleLinks(HTMLParser):
+    """Normalize link targets without reserializing the surrounding article."""
 
     def apply(self, markup):
         if "<a" not in markup.lower():
@@ -1088,21 +1088,26 @@ class ExternalArticleLinks(HTMLParser):
         if tag != "a":
             return
         values = dict(attrs)
-        href = (values.get("href") or "").strip()
-        if not href.lower().startswith(("https://", "http://", "//")):
+        if values.get("href") is None:
             return
         try:
-            host = urlparse(href).hostname
+            url = urlparse(values["href"].strip())
+            host = url.hostname
         except ValueError:
             return
+        if url.scheme not in ("", "http", "https") or (url.scheme and not host):
+            return
         if not host or host in SOURCE_HOSTS:
-            return
-        rel = (values.get("rel") or "").lower().split()
-        if values.get("target") == "_blank" and {"noopener", "noreferrer"} <= set(rel) and "opener" not in rel:
-            return
-        tokens = dict.fromkeys([t for t in rel if t != "opener"] + ["noopener", "noreferrer"])
-        attrs = [(k, v) for k, v in attrs if k not in ("target", "rel")]
-        attrs.extend((("target", "_blank"), ("rel", " ".join(tokens))))
+            if (values.get("target") or "").lower() != "_blank":
+                return
+            attrs = [(k, v) for k, v in attrs if k != "target"]
+        else:
+            rel = (values.get("rel") or "").lower().split()
+            if values.get("target") == "_blank" and {"noopener", "noreferrer"} <= set(rel) and "opener" not in rel:
+                return
+            tokens = dict.fromkeys([t for t in rel if t != "opener"] + ["noopener", "noreferrer"])
+            attrs = [(k, v) for k, v in attrs if k not in ("target", "rel")]
+            attrs.extend((("target", "_blank"), ("rel", " ".join(tokens))))
         text = "".join(" " + k + (f'="{esc(v)}"' if v is not None else "") for k, v in attrs)
         raw = self.get_starttag_text()
         line, col = self.getpos()
@@ -1136,7 +1141,7 @@ def rewrite_content(markup, lang, current_file, legacy):
     rewritten = re.sub(r'\b(href|src|srcset)=(["\'])(.*?)\2', repl, markup, flags=re.I)
     rewritten = re.sub(r"<img\b([^>]*)>", enhance_img_tag, rewritten, flags=re.I)
     rewritten = dedupe_html_ids(rewritten)
-    return ExternalArticleLinks().apply(rewritten)
+    return ArticleLinks().apply(rewritten)
 
 
 def strip_tags(markup):

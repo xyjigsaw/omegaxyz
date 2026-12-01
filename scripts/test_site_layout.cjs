@@ -33,11 +33,17 @@ function references() {
     const raw = el.getAttribute("href") ?? el.getAttribute("src");
     if (authored && el.tagName === "IMG" && !el.getAttribute("alt")?.trim()) missingAlt++;
     if (el.tagName === "IMG" && !raw?.trim()) { (historical ? notes : invalid).push("Image without a source"); continue; }
-    if (!raw || raw.startsWith("#")) continue;
+    if (raw == null) continue;
     let url;
     try { url = new URL(raw, location.href); } catch { (historical ? notes : invalid).push("Malformed " + el.tagName.toLowerCase() + " URL"); continue; }
-    if (!["http:","https:"].includes(url.protocol) ||
-      (url.origin !== location.origin && url.hostname !== "omegaxyz.com")) continue;
+    if (!["http:","https:"].includes(url.protocol)) continue;
+    if (el instanceof HTMLAnchorElement && authored?.matches(".article-content")) {
+      const internal = url.origin === location.origin || ["omegaxyz.com","www.omegaxyz.com","en.omegaxyz.com"].includes(url.hostname);
+      const blank = el.target.toLowerCase() === "_blank";
+      if (internal ? blank : !blank || !el.relList.contains("noopener") || !el.relList.contains("noreferrer"))
+        invalid.push("Incorrect article link target: " + raw);
+    }
+    if (!raw || raw.startsWith("#") || (url.origin !== location.origin && url.hostname !== "omegaxyz.com")) continue;
     (historical ? editorial : generated).add(url.pathname);
   }
   const body = document.querySelector(".article-content");
