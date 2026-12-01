@@ -645,8 +645,9 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.01em; }
 .latest-copy .terms { gap: 5px; padding-top: 8px; }
 /* Unfolded Duo landscape: use the viewport, not Safari's cover-screen device-width. */
 @media (orientation: landscape) and (min-width: 945px) and (max-width: 957px) and (min-height: 460px) and (max-height: 680px) and (min-resolution: 2.9dppx) and (pointer: coarse) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .home-edition .latest-copy p, .article:has(> .reader-toolbar) .article-content {
-    -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: 1rem;
+    font-size: 1rem;
   }
 }
 .latest-copy .pill { padding: 2px 7px; font-size: 0.72rem; }

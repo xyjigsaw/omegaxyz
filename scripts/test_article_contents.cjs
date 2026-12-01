@@ -137,6 +137,14 @@ async function check(browser, lang, width, colorScheme) {
       const p = await browser.newPage({viewport:{width:w,height:h}, screen:{width:w,height:h},
         deviceScaleFactor:d, isMobile:t, hasTouch:t, javaScriptEnabled:false});
       await p.route("**/*",r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
+      async function checkType(selector, font) {
+        const style = await p.locator(selector).first().evaluate(el => {
+          const css = getComputedStyle(el);
+          return [css.webkitTextSizeAdjust, parseFloat(css.fontSize)];
+        });
+        assert.equal(style[0], adjust, selector + " at " + w + "x" + h);
+        if (adjust === "100%" && font) assert.ok(Math.abs(style[1] - font) < .05, selector + ": " + style[1]);
+      }
       await p.goto(new URL("en/"+post+"#sec-network",base).href);
       assert.deepEqual(await p.locator(".article-content p").first().evaluate(el =>
         [getComputedStyle(el).fontSize,getComputedStyle(el).webkitTextSizeAdjust]), [size,adjust]);
@@ -144,11 +152,29 @@ async function check(browser, lang, width, colorScheme) {
       await p.goto(new URL("en/"+post+"#section-4",base).href);
       assert.equal(await p.locator(":target").evaluate(el=>el.parentElement.id), "sec-network");
       await p.goto(new URL("en/",base).href);
+      await checkType(".footer-decl p", 11.84);
+      await checkType(".footer-site-links a", 11.84);
+      await checkType(".footer-friends a", 11.2);
       assert.deepEqual(await p.locator(".latest-copy p").first().evaluate(el =>
         [getComputedStyle(el).fontSize,getComputedStyle(el).webkitTextSizeAdjust]), ["16px",adjust]);
       for (const name of await p.locator(".works-list strong").all()) {
         assert.ok(await name.evaluate(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1),
           "App names should fit on one line at " + w + "px");
+      }
+      if (adjust === "100%") {
+        for (const path of ["zh/archive/", "en/pages/", "zh/comment/", "en/apps/",
+                            "zh/2019/01/21/matlab-tsp-all/", "en/2023/11/23/llm_optimizer/"]) {
+          await p.goto(new URL(path,base).href);
+          await checkType(".footer-decl p", 11.84);
+          if (path.includes("matlab-tsp-all")) {
+            await checkType(".related-list a", 14.72);
+            await checkType(".comment-text", 15.2);
+            await checkType(".comment-ip-card small", 11.52);
+            await checkType(".md-tools a", 13.28);
+          }
+          if (path.includes("llm_optimizer")) await checkType(".article-content .post-footer", 13.6);
+          assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
+        }
       }
       await p.close();
     }
