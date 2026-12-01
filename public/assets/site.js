@@ -1,6 +1,23 @@
 (function () {
   const root = document.documentElement;
   const toggle = document.querySelector("[data-theme-toggle]");
+  const browse = document.querySelector(".nav-browse");
+  if (browse) {
+    const close = () => { browse.open = false; };
+    document.addEventListener("click", (event) => {
+      if (browse.open && (!browse.contains(event.target) || event.target.closest("a"))) close();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !browse.open) return;
+      close();
+      browse.querySelector("summary").focus();
+    });
+    browse.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !browse.contains(event.relatedTarget)) close();
+    });
+    window.matchMedia("(max-width: 640px)").addEventListener("change", close);
+    window.addEventListener("pageshow", close);
+  }
   root.dataset.enhanced = "true";
   if (root.hasAttribute("data-not-found")) {
     const routeLang = location.pathname.split("/")[1];
@@ -532,6 +549,7 @@
       controls.appendChild(toggle);
     }
     const wide = document.createElement("button");
+    wide.className = "wide-toggle";
     wide.type = "button";
     wide.setAttribute("aria-pressed", "false");
     wide.textContent = zh ? "宽屏阅读" : "Wide view";
@@ -590,6 +608,16 @@
       if (item.pages) parts.push(en ? item.pages + (item.pages === 1 ? " page" : " pages") : item.pages + " 个页面");
       return parts.join(" · ");
     };
+    const excerptSnippet = (excerpt) => {
+      const hit = excerpt.search(pattern);
+      if (hit <= 32) return excerpt;
+      // Keep the match near the start of the visible lines, with a little preceding context.
+      let start = hit - 18;
+      const boundary = excerpt.slice(start, hit).search(/\s/u);
+      if (boundary !== -1) start += boundary + 1;
+      if (/[\uDC00-\uDFFF]/u.test(excerpt[start])) start++;
+      return "…" + excerpt.slice(start);
+    };
     const appendMatches = (moveFocus) => {
       more.remove();
       const batch = matches.slice(shown, shown + 12);
@@ -626,7 +654,9 @@
             year.textContent = item.published.slice(0, 4);
             heading.append(year);
           }
-          link.append(heading, highlighted("span", item.excerpt || ""));
+          const snippet = highlighted("span", excerptSnippet(item.excerpt || ""));
+          snippet.className = "search-snippet";
+          link.append(heading, snippet);
         }
         fragment.append(link);
         if (!first) first = link;

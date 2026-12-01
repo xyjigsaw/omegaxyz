@@ -56,6 +56,7 @@ def main():
                 assert md.startswith("# ") and f"<{SITE_URL}{path}>" in md
                 page = (folder / "index.html").read_text(encoding="utf-8")
                 expected = 2 if row["kind"] == "post" else 0
+                assert ('<article class="article" data-post-reader>' in page) == (row["kind"] == "post"), path
                 assert page.count("data-md-copy") == page.count('<a type="text/markdown" href="index.md">') == expected, path
                 assert '<link rel="alternate" type="text/markdown" href="index.md">' in page, path
                 documents.add(SITE_URL + path)

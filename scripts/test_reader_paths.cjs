@@ -67,7 +67,7 @@ async function exercise(browser, lang) {
       assert.ok(Math.max(...centers) - Math.min(...centers) <= 1, hint + " wraps");
       assert.ok(brand.x + brand.width <= boxes[0].left && boxes.at(-1).right <= width, hint + " overflows");
       if (width > 640 && width <= 992) {
-        assert.equal(boxes.length, await nav.locator(".nav-links > *").count(), hint + " is missing a control");
+        assert.equal(boxes.length, await nav.locator(".nav-links > :not(.nav-browse)").count(), hint + " is missing a control");
         assert.ok(boxes.every(b => b.width >= 44 && b.height >= 44), hint + " has a small touch target");
         const langLink = nav.locator(".nav-lang");
         assert.ok(await nav.getByRole("link", {name:await langLink.getAttribute("title"), exact:true}).isVisible());

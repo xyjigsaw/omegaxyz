@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-card-backdrops"
+ASSET_VERSION = "20261202-browse-reader"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1231,24 +1231,30 @@ def nav(current_file, lang, title, alt_path):
     t = I18N[lang]
     other = "en" if lang == "zh" else "zh"
     logo_url = HOME_LOGO_URL
-    # (label, path, external, icon, show_on_mobile)
+    # One list of destinations for the desktop bar and the narrow-screen disclosure.
     links = [
-        (t["home"], f"{lang}/", False, NAV_ICONS["home"], False),
-        (t["archive"], archive_path(lang), False, NAV_ICONS["archive"], True),
-        (t["pages"], f"{lang}/pages/", False, NAV_ICONS["pages"], False),
-        (t["categories"], f"{lang}/categories/", False, NAV_ICONS["categories"], False),
-        (t["about"], "https://cv.omegaxyz.com/", True, NAV_ICONS["about"], True),
+        (t["home"], f"{lang}/", NAV_ICONS["home"]),
+        (t["archive"], archive_path(lang), NAV_ICONS["archive"]),
+        (t["pages"], f"{lang}/pages/", NAV_ICONS["pages"]),
+        (t["categories"], f"{lang}/categories/", NAV_ICONS["categories"]),
+        (t["about"], "https://cv.omegaxyz.com/", NAV_ICONS["about"]),
     ]
     if "comment" not in TEMP_HIDDEN_PAGE_SLUGS:
-        links.insert(4, (t["message"], f"{lang}/comment/", False, NAV_ICONS["comment"], False))
-    items = []
-    for label, path, external, icon, mobile in links:
-        cls = "nav-item" if mobile else "nav-item nav-hide-m"
+        links.insert(4, (t["message"], f"{lang}/comment/", NAV_ICONS["comment"]))
+
+    def nav_link(label, path, icon, compact=False):
+        external = path.startswith("https://")
         href = esc(path) if external else rel_url(current_file, path_to_file(path))
         target = ' target="_blank" rel="noopener noreferrer"' if external else ""
         current = ' aria-current="page"' if not external and current_file == path_to_file(path) else ""
-        items.append(f'<a class="{cls}" href="{href}"{target}{current} title="{esc(label)}">{icon}<span class="nav-label">{esc(label)}</span></a>')
-    link_html = "".join(items)
+        cls = "browse-link" if compact else "nav-item nav-hide-m"
+        return f'<a class="{cls}" href="{href}"{target}{current} title="{esc(label)}">{icon}<span class="nav-label">{esc(label)}</span></a>'
+
+    link_html = "".join(nav_link(*item) for item in links)
+    works = ("iOS 应用展墙" if lang == "zh" else "iOS App Gallery", f"{lang}/apps/",
+             _nav_icon('<rect x="3" y="4" width="13" height="13" rx="2"/><path d="M8 20h11a2 2 0 0 0 2-2V8"/>'))
+    menu_html = "".join(nav_link(*item, compact=True) for item in [*links[:4], works, *links[4:]])
+    browse_label = "浏览" if lang == "zh" else "Browse"
     alt = rel_url(current_file, path_to_file(alt_path)) if alt_path else rel_url(current_file, path_to_file(f"{other}/"))
     theme_title = "跟随系统" if lang == "zh" else "System theme"
     theme_icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"></rect><path d="M9 20h6M12 16v4"></path></svg>'
@@ -1261,6 +1267,10 @@ def nav(current_file, lang, title, alt_path):
         </a>
         <div class="nav-links">
           {link_html}
+          <details class="nav-browse">
+            <summary class="icon-button" aria-label="{browse_label}" title="{browse_label}">{NAV_ICONS["archive"]}</summary>
+            <div class="browse-panel">{menu_html}</div>
+          </details>
           <a class="nav-item nav-lang" href="{alt}" title="{esc(t['language'])}">{NAV_ICONS["lang"]}<span class="nav-label">{esc(t['language'])}</span></a>
           <a class="icon-button nav-github nav-hide-m" href="{esc(GITHUB_URL)}" target="_blank" rel="noopener noreferrer" aria-label="GitHub">{GITHUB_ICON}</a>
           <button class="icon-button" type="button" data-theme-toggle aria-label="{esc(theme_title)}" title="{esc(theme_title)}">{theme_icon}</button>
@@ -1856,7 +1866,7 @@ def render_entry(entry, lang, legacy, site, sections=None):
       </aside>"""
     body = f"""
     <main class="wrap layout{page_class}">
-      <article class="article">
+      <article class="article"{' data-post-reader' if entry["type"] == "post" else ''}>
         <div class="meta">{meta_html}</div>
         <h1>{esc(title)}</h1>
         <div class="terms">{term_links}</div>
