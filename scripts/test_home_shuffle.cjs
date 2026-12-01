@@ -25,8 +25,17 @@ async function check(browser, lang) {
     const works = page.locator(".works-strip");
     assert.equal(await works.locator("img").count(), 3);
     for (const a of await works.locator("a").all()) assert.ok((await a.getAttribute("href")).startsWith("/" + lang + "/apps/"));
-    const dates = await page.locator("[data-home-list] time").evaluateAll(els => els.map(e => e.dateTime));
-    assert.deepEqual(dates, dates.slice().sort().reverse());
+    assert.ok(await works.evaluate(el => Boolean(el.previousElementSibling?.querySelector(".page-strip"))));
+    const archive = new URL(lang + "/archive/", base);
+    const html = await (await page.request.get(archive.href)).text();
+    const expected = await page.evaluate(({html, archive}) =>
+      [...new DOMParser().parseFromString(html,"text/html").querySelectorAll("[data-archive-item]")]
+        .sort((a,b) => Number(b.dataset.pinned === "true") - Number(a.dataset.pinned === "true") ||
+          (a.dataset.pinned === "true" ? Number(a.dataset.pinOrder)-Number(b.dataset.pinOrder) : 0) ||
+          b.dataset.date.localeCompare(a.dataset.date))
+        .slice(0,9).map(el => new URL(el.querySelector("h2 a").getAttribute("href"),archive).pathname),
+      {html, archive:archive.href});
+    assert.deepEqual(await page.locator("[data-home-list] h3 a").evaluateAll(as => as.map(a => a.pathname)),expected);
     await random.click();
     await status.getByText(/正在加载|Loading/).waitFor();
     release();

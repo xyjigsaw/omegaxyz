@@ -1,5 +1,6 @@
 .contents-trigger { display: none; }
 .article-content :is(h1,h2,h3)[id] { position: relative; }
+.article-content h2 { border-top: 0; padding-top: 0; }
 .article-content .legacy-section { position: absolute; inset: 0 auto auto 0; scroll-margin-top: 80px; }
 .article-content .section-cite {
   display: inline-flex; justify-content: center; align-items: center; width: 28px; height: 28px;
@@ -13,11 +14,6 @@
 .section-copy-status:not(:empty) {
   position: fixed; bottom: max(16px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   color: var(--bg); background: var(--ink); padding: 6px 12px; border-radius: 5px; z-index: 12; font-size: .85rem;
-}
-/* Duo's unfolded viewport is 951 by up to 669 points. Safari may still
-   report the cover display's device-width; ordinary phone viewports are shorter. */
-@media (orientation: landscape) and (min-width: 945px) and (max-width: 957px) and (min-height: 460px) and (max-height: 680px) and (min-resolution: 2.9dppx) and (pointer: coarse) {
-  .article-content { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-size: 1rem; }
 }
 .article-contents-sheet { display: none; }
 .article-contents-sheet[open] {

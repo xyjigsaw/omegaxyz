@@ -31,11 +31,14 @@ def gallery_strip(lang):
     links = []
     for app in json.loads(CATALOG.read_text(encoding="utf-8")):
         key = escape(app["key"])
-        links.append(f'<a href="/{lang}/apps/#{key}"><img alt="" width="26" height="26" decoding="async" '
-                     f'src="{CDN}2026/12/app-gallery/{key}-icon.webp"><span>{escape(app["name"])}</span></a>')
-    return (f'<nav class="works-strip" aria-label="{"精选作品" if lang == "zh" else "Selected work"}">'
-            f'<a class="works-gallery" href="/{lang}/apps/">{"应用展墙" if lang == "zh" else "App Gallery"} '
-            f'<span aria-hidden="true">→</span></a><div>{"".join(links)}</div></nav>')
+        links.append(f'<a data-work="{key}" href="/{lang}/apps/#{key}"><img alt="" width="40" height="40" '
+                     f'loading="lazy" decoding="async" src="{CDN}2026/12/app-gallery/{key}-icon.webp">'
+                     f'<span><strong>{escape(app["name"])}</strong><small>{escape(app[lang][0])}</small></span>'
+                     f'{print_art(key)}</a>')
+    return (f'<section class="band works-strip" aria-labelledby="home-apps"><div class="section-head">'
+            f'<h2 id="home-apps">{"iOS 应用" if lang == "zh" else "iOS Apps"}</h2>'
+            f'<a class="works-gallery" href="/{lang}/apps/">{"查看展墙" if lang == "zh" else "View gallery"} '
+            f'<span aria-hidden="true">→</span></a></div><div class="works-list">{"".join(links)}</div></section>')
 
 
 def gallery_body(lang, title):

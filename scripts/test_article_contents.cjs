@@ -48,6 +48,7 @@ async function check(browser, lang, width, colorScheme) {
     }
     await visit(post);
     const network = p.locator("h3#sec-network");
+    assert.equal(await p.locator(".article-content h2").first().evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
     assert.ok(await network.isVisible());
     await p.evaluate(() => Object.defineProperty(navigator, "clipboard", {configurable:true,
       value:{writeText: async text => {window.copiedSection = text;}}}));
@@ -142,6 +143,13 @@ async function check(browser, lang, width, colorScheme) {
       assert.equal(await p.locator(":target").innerText(), "Network");
       await p.goto(new URL("en/"+post+"#section-4",base).href);
       assert.equal(await p.locator(":target").evaluate(el=>el.parentElement.id), "sec-network");
+      await p.goto(new URL("en/",base).href);
+      assert.deepEqual(await p.locator(".latest-copy p").first().evaluate(el =>
+        [getComputedStyle(el).fontSize,getComputedStyle(el).webkitTextSizeAdjust]), ["16px",adjust]);
+      for (const name of await p.locator(".works-list strong").all()) {
+        assert.ok(await name.evaluate(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1),
+          "App names should fit on one line at " + w + "px");
+      }
       await p.close();
     }
     for (const [lang, width, theme] of [["zh",390,"light"],["en",320,"dark"],["en",669,"light"],["zh",1366,"dark"],["en",1280,"light"]]) {

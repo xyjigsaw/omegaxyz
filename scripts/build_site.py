@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261201-reader-works-search"
+ASSET_VERSION = "20261201-home-pins-and-apps"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1445,8 +1445,7 @@ TESSERACT_OUTLINE = "M-22.1 50.3L164.1 82.7M-22.1 50.3L-38.9 -158.9M-22.1 50.3L-
 
 def render_home(site, lang, current=None):
     current = current or path_to_file(f"{lang}/")
-    posts = sorted((e for e in site["entries"] if e["type"] == "post"),
-                   key=lambda e: (e["date"], e["url"]), reverse=True)
+    posts = sort_post_stream(e for e in site["entries"] if e["type"] == "post")
     pages = [e for e in site["entries"] if e["type"] == "page"]
     stats = site["summary"]
     all_rows = [render_latest_row(e, lang, current) for e in posts]
@@ -1530,7 +1529,6 @@ def render_home(site, lang, current=None):
           <button class="topic-refresh" type="button" data-topic-refresh aria-label="{esc(t['shuffle_topics'])}" title="{esc(t['shuffle_topics'])}">↻</button>
         </div>
       </section>
-      {gallery_strip(lang) if any(p["slug"] == "apps" for p in pages) else ""}
       <section class="band" data-home-latest data-home-data="{home_data_url}">
         <div class="section-head">
           <h2>{esc(t['latest'])}</h2>
@@ -1545,6 +1543,7 @@ def render_home(site, lang, current=None):
         <div class="section-head"><div><h2>{esc(t['pages'])}</h2></div></div>
         <div class="page-strip">{page_links}</div>
       </section>
+      {gallery_strip(lang) if any(p["slug"] == "apps" for p in pages) else ""}
     </main>
     """
     desc = ("徐奕的编程、机器学习与数学笔记。浏览近期文章、开发工具和历年技术专题。"
