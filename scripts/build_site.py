@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
 from article_graph import build_graph
+from app_gallery import gallery_body
 from archive_posts import archive_plan, is_post
 import syndication
 
@@ -1717,6 +1718,11 @@ def render_article_graph(entry, lang, site):
 
 
 def render_entry(entry, lang, legacy, site):
+    if entry["type"] == "page" and entry["slug"] == "apps":
+        current = path_to_file(entry_path(entry, lang))
+        return layout(current, lang, entry[f"title_{lang}"], gallery_body(lang, entry[f"title_{lang}"]),
+                      entry[f"excerpt_{lang}"], entry_path(entry, "en" if lang == "zh" else "zh"),
+                      image=entry["thumbnail"], feature="app-gallery", markdown_kind="page")
     if entry["url"].strip("/") == "article-graph":
         return render_article_graph(entry, lang, site)
     if entry["url"].strip("/") == "comment":

@@ -14,7 +14,7 @@ from markdownify import MarkdownConverter
 ATOM = "http://www.w3.org/2005/Atom"
 ZONE = timezone(timedelta(hours=8))
 LIMIT = 50
-SPECIAL_BODIES = {"webhistory": ".history-log", "friends": ".directory-body",
+SPECIAL_BODIES = {"webhistory": ".history-log", "friends": ".directory-body", "apps": ".exhibit-copy",
                   "makefriends": ".makefriends-hero p, .makefriends-grid, .makefriends-submit"}
 
 
