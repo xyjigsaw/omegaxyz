@@ -131,10 +131,16 @@ async function check(browser, lang, width, colorScheme) {
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROME_PATH || undefined});
   try {
-    for (const [w,h,d,t,size,adjust] of [[951,669,3,true,"16px","100%"],[669,951,3,true,"16.8px","auto"],
-      [951,543,3,true,"16px","100%"],[1024,768,2,true,"16.8px","auto"],[951,669,1,false,"16.8px","auto"],
-      [956,440,3,true,"16.8px","auto"],[932,430,3,true,"16.8px","auto"]]) {
-      const p = await browser.newPage({viewport:{width:w,height:h}, screen:{width:w,height:h},
+    for (const [w,h,d,t,size,adjust,sw=w,sh=h] of [
+      [951,669,3,true,"16px","100%"],[669,951,3,true,"16.8px","auto"],
+      [951,543,3,true,"16px","100%",466,678],
+      [594,368,3,true,"16px","100%",466,678],[382,580,3,true,"16px","auto",466,678],
+      [956,440,3,true,"16.8px","100%"],[932,430,3,true,"16.8px","100%"],
+      [750,338,3,true,"16.8px","100%",402,874],[667,375,2,true,"16.8px","100%"],
+      [393,700,3,true,"16px","auto",393,852],[1024,768,2,true,"16.8px","auto"],
+      [750,338,2,true,"16.8px","auto",834,1194],[951,669,1,false,"16.8px","auto"],
+      [750,338,1,false,"16.8px","auto",1440,900]]) {
+      const p = await browser.newPage({viewport:{width:w,height:h}, screen:{width:sw,height:sh},
         deviceScaleFactor:d, isMobile:t, hasTouch:t, javaScriptEnabled:false});
       await p.route("**/*",r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
       async function checkType(selector, font) {
@@ -168,7 +174,7 @@ async function check(browser, lang, width, colorScheme) {
           await checkType(".footer-decl p", 11.84);
           if (path.includes("matlab-tsp-all")) {
             await checkType(".related-list a", 14.72);
-            await checkType(".comment-text", 15.2);
+            await checkType(".comment-text", w <= 640 ? 14.72 : 15.2);
             await checkType(".comment-ip-card small", 11.52);
             await checkType(".md-tools a", 13.28);
           }
