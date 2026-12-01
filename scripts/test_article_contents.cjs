@@ -14,8 +14,8 @@ async function check(browser, lang, width, colorScheme) {
     await p.route("**/*", r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
     const visit = path => p.goto(new URL(lang + "/" + path, base).href);
     await visit("2023/01/16/three-body-movie-universe/");
-    assert.equal(await p.locator(".article-content h1").first().getAttribute("id"), "heading-1");
-    assert.equal(await p.locator(".article-content h2").first().getAttribute("id"), "section-1");
+    assert.equal(await p.locator("#heading-1").evaluate(e => e.parentElement.tagName), "H1");
+    assert.equal(await p.locator("#section-1").evaluate(e => e.parentElement.tagName), "H2");
     await visit("2018/01/14/sci-hub/");
     if (lang === "zh") {
       assert.equal(await p.locator(".sidebar [data-toc] a").count(), 5, "Legacy h1-only body has an outline");
@@ -23,7 +23,7 @@ async function check(browser, lang, width, colorScheme) {
         await p.locator(".contents-trigger").click();
         assert.equal(await p.getByRole("dialog").locator("a").count(), 5);
         await p.getByRole("dialog").locator("a").first().click();
-        assert.equal(new URL(p.url()).hash, "#heading-1");
+        assert.equal(decodeURIComponent(new URL(p.url()).hash.slice(1)), await p.locator(".article-content h1").first().getAttribute("id"));
       }
     }
     assert.equal(await p.locator(".layout.layout-solo").count(), 0, "A surviving related sidebar must retain its column");
@@ -37,7 +37,7 @@ async function check(browser, lang, width, colorScheme) {
       const headings = p.locator(".article-content h2");
       const toc = p.locator(".sidebar [data-toc] a");
       assert.equal(await headings.count(), 5);
-      assert.deepEqual(await toc.evaluateAll(as => as.map(a => a.hash.slice(1))),
+      assert.deepEqual(await toc.evaluateAll(as => as.map(a => decodeURIComponent(a.hash.slice(1)))),
         await headings.evaluateAll(hs => hs.map(h => h.id)));
       assert.equal(await p.locator(".article-content figure img[alt]:not([alt=''])").count(), 5);
       if (width <= 980) {
@@ -47,6 +47,12 @@ async function check(browser, lang, width, colorScheme) {
       }
     }
     await visit(post);
+    const network = p.locator("h3#sec-network");
+    assert.ok(await network.isVisible());
+    await p.evaluate(() => Object.defineProperty(navigator, "clipboard", {configurable:true,
+      value:{writeText: async text => {window.copiedSection = text;}}}));
+    await network.locator(".section-cite").click();
+    assert.ok((await p.evaluate(() => window.copiedSection)).endsWith(post + "#sec-network"));
     const buttons = p.locator(".article-reading-controls button:visible");
     const wide = p.getByRole("button", {name: lang === "en" ? "Wide view" : "宽屏阅读", exact: true});
     const trigger = p.getByRole("button", {name: lang === "en" ? "Contents" : "目录", exact: true});
@@ -124,6 +130,19 @@ async function check(browser, lang, width, colorScheme) {
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROME_PATH || undefined});
   try {
+    for (const [w,h,d,t,size,adjust] of [[951,669,3,true,"16px","100%"],[669,951,3,true,"16.8px","auto"],
+      [1024,768,2,true,"16.8px","auto"],[951,669,1,false,"16.8px","auto"],[932,430,3,true,"16.8px","auto"]]) {
+      const p = await browser.newPage({viewport:{width:w,height:h}, screen:{width:w,height:h},
+        deviceScaleFactor:d, isMobile:t, hasTouch:t, javaScriptEnabled:false});
+      await p.route("**/*",r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
+      await p.goto(new URL("en/"+post+"#sec-network",base).href);
+      assert.deepEqual(await p.locator(".article-content p").first().evaluate(el =>
+        [getComputedStyle(el).fontSize,getComputedStyle(el).webkitTextSizeAdjust]), [size,adjust]);
+      assert.equal(await p.locator(":target").innerText(), "Network");
+      await p.goto(new URL("en/"+post+"#section-4",base).href);
+      assert.equal(await p.locator(":target").evaluate(el=>el.parentElement.id), "sec-network");
+      await p.close();
+    }
     for (const [lang, width, theme] of [["zh",390,"light"],["en",320,"dark"],["en",669,"light"],["zh",1366,"dark"],["en",1280,"light"]]) {
       await check(browser, lang, width, theme);
       console.log(lang, width, theme, "article contents passed");

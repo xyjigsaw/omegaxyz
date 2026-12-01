@@ -27,6 +27,17 @@ def print_art(key):
     return f'<svg class="exhibit-print" aria-hidden="true" viewBox="0 0 320 220" preserveAspectRatio="xMidYMid slice">{lines}</svg>'
 
 
+def gallery_strip(lang):
+    links = []
+    for app in json.loads(CATALOG.read_text(encoding="utf-8")):
+        key = escape(app["key"])
+        links.append(f'<a href="/{lang}/apps/#{key}"><img alt="" width="26" height="26" decoding="async" '
+                     f'src="{CDN}2026/12/app-gallery/{key}-icon.webp"><span>{escape(app["name"])}</span></a>')
+    return (f'<nav class="works-strip" aria-label="{"精选作品" if lang == "zh" else "Selected work"}">'
+            f'<a class="works-gallery" href="/{lang}/apps/">{"应用展墙" if lang == "zh" else "App Gallery"} '
+            f'<span aria-hidden="true">→</span></a><div>{"".join(links)}</div></nav>')
+
+
 def gallery_body(lang, title):
     zh = lang == "zh"
     posters, details = [], []

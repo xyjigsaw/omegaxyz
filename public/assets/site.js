@@ -620,6 +620,12 @@
           const heading = document.createElement("div");
           heading.className = "search-entry-heading";
           heading.append(badge, title);
+          if (item.kind === "post" && item.published) {
+            const year = document.createElement("time");
+            year.dateTime = item.published;
+            year.textContent = item.published.slice(0, 4);
+            heading.append(year);
+          }
           link.append(heading, highlighted("span", item.excerpt || ""));
         }
         fragment.append(link);
@@ -668,24 +674,30 @@
         }
         return;
       }
-      const literal = q.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
+      const literal = value => value.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
       // Treat single-letter language names such as C and R as words, not arbitrary substrings.
-      const term = /^[a-z]$/i.test(q) ? "\\b" + literal + "\\b" : literal;
-      const matcher = new RegExp(term, "i");
-      pattern = new RegExp(term, "gi");
+      const term = value => /^[a-z]$/i.test(value) ? "\\b" + literal(value) + "\\b" : literal(value);
+      const words = [...new Set(q.toLowerCase().split(/\s+/))];
+      const matcher = new RegExp(term(q), "i");
+      const parts = words.map(w => new RegExp(term(w), "i"));
+      pattern = new RegExp([term(q), ...words.sort((a,b) => b.length-a.length).map(term)].join("|"), "gi");
       const exactTerms = [], partialTerms = [], exactTitles = [], inTitle = [], inOther = [];
+      const mixedTitle = [], mixedFields = [];
       const key = q.toLowerCase();
       index.forEach((item) => {
         if (isTerm(item)) {
           const names = [item.title, item.alternate, item.slug];
           if (names.some((name) => name.toLowerCase() === key)) exactTerms.push(item);
           else if (names.some((name) => matcher.test(name))) partialTerms.push(item);
+          else if (parts.length > 1 && parts.every(rx => names.some(n => rx.test(n)))) mixedFields.push(item);
         } else if (item.title.toLowerCase() === key) exactTitles.push(item);
         else if (matcher.test(item.title)) inTitle.push(item);
         else if (matcher.test(item.tags) || matcher.test(item.excerpt)) inOther.push(item);
+        else if (parts.length > 1 && parts.every(rx => rx.test(item.title))) mixedTitle.push(item);
+        else if (parts.length > 1 && parts.every(rx => [item.title,item.tags,item.excerpt].some(field => rx.test(field)))) mixedFields.push(item);
       });
       partialTerms.sort((a, b) => (b.posts + b.pages) - (a.posts + a.pages));
-      ranked = exactTerms.concat(exactTitles, partialTerms.slice(0, 3), inTitle, partialTerms.slice(3), inOther);
+      ranked = exactTerms.concat(exactTitles, partialTerms.slice(0, 3), inTitle, partialTerms.slice(3), inOther, mixedTitle, mixedFields);
       updateCounts(true);
       showKind();
     };

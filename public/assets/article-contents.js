@@ -6,6 +6,41 @@ const en = document.documentElement.lang === "en";
 const label = en ? "Contents" : "目录";
 let sheet;
 
+const article = layout?.querySelector(".article");
+if (article) {
+  const title = article.querySelector(":scope > h1").textContent;
+  const canonical = document.querySelector('link[rel="canonical"]').href;
+  const status = document.createElement("span");
+  status.className = "section-copy-status";
+  status.setAttribute("role", "status");
+  article.append(status);
+  let timer;
+  for (const heading of article.querySelectorAll(".article-content [data-reader-heading]")) {
+    const name = heading.textContent.trim();
+    const link = document.createElement("a");
+    link.className = "section-cite";
+    link.href = "#" + encodeURIComponent(heading.id);
+    link.title = (en ? "Copy section citation: " : "复制本节引用：") + name;
+    link.setAttribute("aria-label", link.title);
+    link.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m10 13 4-4m-6 1-2 2a4 4 0 0 0 6 6l3-3m1-1 2-2a4 4 0 0 0-6-6L9 9"/></svg>';
+    link.addEventListener("click", async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const url = new URL(link.hash, canonical).href;
+      const citation = title + " · " + name + "\n" + url;
+      try {
+        await navigator.clipboard.writeText(citation);
+        status.textContent = en ? "Section citation copied" : "已复制本节引用";
+        clearTimeout(timer);
+        timer = setTimeout(() => { status.textContent = ""; }, 2000);
+      } catch {
+        window.prompt(en ? "Copy section citation" : "请复制本节引用", citation);
+      }
+    });
+    heading.append(link);
+  }
+}
+
 function adapt() {
   if (!compact.matches) {
     if (sheet?.open) sheet.close();

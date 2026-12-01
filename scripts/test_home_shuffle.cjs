@@ -22,6 +22,11 @@ async function check(browser, lang) {
     const latest = page.locator('[data-home-mode="latest"]'), random = page.locator('[data-home-mode="random"]');
     const status = page.locator(".home-list-status"), fixture = page.locator("[data-shuffled]");
     await visit();
+    const works = page.locator(".works-strip");
+    assert.equal(await works.locator("img").count(), 3);
+    for (const a of await works.locator("a").all()) assert.ok((await a.getAttribute("href")).startsWith("/" + lang + "/apps/"));
+    const dates = await page.locator("[data-home-list] time").evaluateAll(els => els.map(e => e.dateTime));
+    assert.deepEqual(dates, dates.slice().sort().reverse());
     await random.click();
     await status.getByText(/正在加载|Loading/).waitFor();
     release();

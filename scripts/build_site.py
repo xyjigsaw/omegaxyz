@@ -13,7 +13,8 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
 from article_graph import build_graph
-from app_gallery import gallery_body
+from app_gallery import gallery_body, gallery_strip
+from article_sections import add_sections
 from archive_posts import archive_plan, is_post
 import syndication
 
@@ -26,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261201-archive-comments"
+ASSET_VERSION = "20261201-reader-works-search"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -168,7 +169,7 @@ I18N = {
         "comment_mainland_link": "前往 GitHub Discussion",
     },
     "en": {
-        "tagline": "Xu Yi's column",
+        "tagline": "Yi Xu's column",
         "skip": "Skip to content",
         "message": "Signal",
         "tab_latest": "Latest",
@@ -1444,7 +1445,8 @@ TESSERACT_OUTLINE = "M-22.1 50.3L164.1 82.7M-22.1 50.3L-38.9 -158.9M-22.1 50.3L-
 
 def render_home(site, lang, current=None):
     current = current or path_to_file(f"{lang}/")
-    posts = sort_post_stream([e for e in site["entries"] if e["type"] == "post"])
+    posts = sorted((e for e in site["entries"] if e["type"] == "post"),
+                   key=lambda e: (e["date"], e["url"]), reverse=True)
     pages = [e for e in site["entries"] if e["type"] == "page"]
     stats = site["summary"]
     all_rows = [render_latest_row(e, lang, current) for e in posts]
@@ -1528,6 +1530,7 @@ def render_home(site, lang, current=None):
           <button class="topic-refresh" type="button" data-topic-refresh aria-label="{esc(t['shuffle_topics'])}" title="{esc(t['shuffle_topics'])}">↻</button>
         </div>
       </section>
+      {gallery_strip(lang) if any(p["slug"] == "apps" for p in pages) else ""}
       <section class="band" data-home-latest data-home-data="{home_data_url}">
         <div class="section-head">
           <h2>{esc(t['latest'])}</h2>
@@ -1719,7 +1722,7 @@ def render_article_graph(entry, lang, site):
     return layout(current, lang, title, body, entry[f"excerpt_{lang}"], entry_path(entry, "en" if zh else "zh"), feature="article-graph")
 
 
-def render_entry(entry, lang, legacy, site):
+def render_entry(entry, lang, legacy, site, sections=None):
     if entry["type"] == "page" and entry["slug"] == "apps":
         current = path_to_file(entry_path(entry, lang))
         return layout(current, lang, entry[f"title_{lang}"], gallery_body(lang, entry[f"title_{lang}"]),
@@ -1739,6 +1742,10 @@ def render_entry(entry, lang, legacy, site):
     other = "en" if lang == "zh" else "zh"
     title = entry[f"title_{lang}"]
     content = rewrite_content(entry[f"content_{lang}"], lang, current, legacy)
+    if entry["type"] == "post":
+        content, refs = add_sections(content)
+        if sections is not None:
+            sections.extend(refs)
     excerpt = entry[f"excerpt_{lang}"]
     term_links = render_term_pills(entry, lang, current, 8, 12)
     meta_html = entry_meta_html(entry, lang, include_author=entry.get("type") == "post")
@@ -1753,7 +1760,7 @@ def render_entry(entry, lang, legacy, site):
         "headline": title,
         "datePublished": date_only(entry["date"]),
         "dateModified": date_only(entry.get("modified") or entry["date"]),
-        "author": {"@type": "Person", "name": "Xu Yi"},
+        "author": {"@type": "Person", "name": "Yi Xu"},
         "publisher": {"@type": "Organization", "name": "OmegaXYZ",
                       "logo": {"@type": "ImageObject", "url": LOGO_URL}},
         "mainEntityOfPage": site_url_for_file(current),
@@ -2467,6 +2474,7 @@ def render_search(site, lang):
     for entry in site["entries"]:
         index.append({
             "kind": entry["type"],
+            "published": date_only(entry["date"]),
             "title": entry[f"title_{lang}"],
             "excerpt": entry[f"excerpt_{lang}"],
             "tags": " ".join(dict.fromkeys(term_label(t, language) for t in entry["tags"] + entry["categories"]
@@ -2666,7 +2674,8 @@ def main():
     for entry in site["entries"]:
         for lang in ("zh", "en"):
             current = path_to_file(entry_path(entry, lang))
-            page = render_entry(entry, lang, legacy, site)
+            sections = []
+            page = render_entry(entry, lang, legacy, site, sections)
             write(current, page)
             if syndication.editorial(entry):
                 canonical = site_url_for_file(current)
@@ -2679,7 +2688,7 @@ def main():
                 else:
                     fragment = rewrite_content(entry[f"content_{lang}"], lang, current, legacy)
                     body = syndication.markdown_body(fragment, canonical)
-                doc, (key, stamp), row = syndication.record(entry, lang, canonical, body, previous, now)
+                doc, (key, stamp), row = syndication.record(entry, lang, canonical, body, previous, now, sections)
                 write(current.with_name("index.md"), doc)
                 state[key] = stamp
                 rows[lang].append(row)

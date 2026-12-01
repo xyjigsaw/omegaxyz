@@ -4,7 +4,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 from xml.etree import ElementTree as ET
 
 from bs4 import BeautifulSoup
@@ -100,7 +100,7 @@ def timestamp(value):
     return (dt if dt.tzinfo else dt.replace(tzinfo=ZONE)).astimezone(timezone.utc).replace(microsecond=0)
 
 
-def record(entry, lang, url, body, previous, now):
+def record(entry, lang, url, body, previous, now, sections=()):
     title, summary = entry[f"title_{lang}"], entry[f"excerpt_{lang}"]
     published = timestamp(entry["date"])
     explicit = max(published, timestamp(entry.get("modified") or entry["date"]))
@@ -114,9 +114,16 @@ def record(entry, lang, url, body, previous, now):
         updated = max(explicit, timestamp(old[1]))
     else:
         updated = max(explicit, now) if previous else explicit
+    outline = ""
+    if sections:
+        def citation(label, anchor):
+            label = re.sub(r"([\\\[\]])", r"\\\1", label)
+            return f"[{label}]({url}#{quote(anchor, safe='-._~')})"
+        outline = ("章节引用" if lang == "zh" else "Cite a section") + ": " + " · ".join(
+            citation(label, anchor) for label, anchor in sections) + "\n\n"
     doc = (f"# {title}\n\n" + ("作者" if lang == "zh" else "Author") + ": Yi Xu  \n"
            + ("发布日期" if lang == "zh" else "Published") + f": {entry['date'][:10]}  \n"
-           + ("原文" if lang == "zh" else "Source") + f": <{url}>\n\n{body}\n")
+           + ("原文" if lang == "zh" else "Source") + f": <{url}>\n\n{outline}{body}\n")
     return doc, (key, [digest, updated.isoformat()]), (updated, published, url, title, summary)
 
 

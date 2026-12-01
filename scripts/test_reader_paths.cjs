@@ -113,6 +113,12 @@ async function exercise(browser, lang) {
 
     const type = k => p.locator('[data-search-kind="' + k + '"]');
     const hitCounts = () => p.locator("[data-search-kind] [data-count]").allTextContents();
+    for (const text of ["iPad Safari", "Safari iPad", "iPad   Safari"]) {
+      await box.fill(text);
+      const result = p.locator('.search-entry-post[href*="/idevtools-safari-devtools-ipad/"]');
+      assert.equal(await result.locator("time").textContent(), "2026");
+      assert.ok(await result.locator("mark").count());
+    }
     assert.equal(await type("all").getAttribute("aria-pressed"), "true");
     await box.fill("Python");
     const index = await (await context.request.get(url(lang + "/search-index.json"))).json();
@@ -146,7 +152,8 @@ async function exercise(browser, lang) {
     assert.equal(new URL(await p.locator(".nav-lang").evaluate(a => a.href)).searchParams.has("q"), false);
     const pages = index.filter(r => r.kind === "page");
     const onlyPostTitle = index.find(r => r.kind === "post" && r.title.length > 4 &&
-      !pages.some(page => [page.title,page.excerpt,page.tags].some(s => s.toLowerCase().includes(r.title.toLowerCase())))).title;
+      !pages.some(page => r.title.toLowerCase().split(/\s+/).every(word =>
+        [page.title,page.excerpt,page.tags].some(s => s.toLowerCase().includes(word))))).title;
     await box.fill(onlyPostTitle);
     assert.equal(await searchLinks.count(),0);
     assert.match(await p.locator(".search-feedback").innerText(), /this type|该类型/);
