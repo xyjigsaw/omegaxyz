@@ -16,10 +16,13 @@ class Links(HTMLParser):
     def __init__(self):
         super().__init__()
         self.hrefs = []
+        self.anchors = []
 
     def handle_starttag(self, tag, attrs):
         if tag == "a":
-            self.hrefs.append(dict(attrs).get("href"))
+            values = dict(attrs)
+            self.anchors.append(values)
+            self.hrefs.append(values.get("href"))
 
 
 class Publishing(unittest.TestCase):
@@ -50,6 +53,25 @@ class Publishing(unittest.TestCase):
         self.assertEqual(rewrite(img.replace("inline-formula", "displayed-equation")), r"\[a &lt; b\]")
         self.assertIn("<img", rewrite(img.replace("omegaxyz.com", "example.com")))
         self.assertIn("<img", rewrite(img.replace("ql-img-inline-formula", "photo")))
+
+    def test_external_article_link_policy(self):
+        current = self.out / "en/index.html"
+        external = '//cdn.omegaxyz.com/fig.webp'
+        link = f"<a title='Open &gt; full size' href='{external}' rel='nofollow ugc opener' target='_self'><img src='{external}'></a>"
+        internal = '<a href="/zh/">Home</a><a href="#section">Contents</a><a href="mailto:a@example.org">Mail</a>'
+        code = '&lt;a href="https://example.org/"&gt;'
+        script = "<script>const sample = '<a href=\"https://example.org/\">';</script>"
+        markup = site.rewrite_content(link + "\n" + internal + code + script, "en", current, {})
+        anchors = Links()
+        anchors.feed(markup)
+        first, *rest = anchors.anchors
+        self.assertEqual(first["href"], external)
+        self.assertEqual(first["target"], "_blank")
+        self.assertEqual(set(first["rel"].split()), {"nofollow", "ugc", "noopener", "noreferrer"})
+        self.assertEqual(first["title"], "Open > full size")
+        self.assertTrue(all("target" not in a for a in rest))
+        self.assertIn(internal + code + script, markup)
+        self.assertEqual(site.ExternalArticleLinks().apply(markup), markup)
 
     def test_invalid_primary_leaves_last_build_in_place(self):
         self.out.mkdir()
@@ -89,7 +111,7 @@ class Publishing(unittest.TestCase):
     def test_local_links_and_bilingual_archive_round_trip(self):
         urls = ["/zh/policy/", "/en/policy/index.html?one=1&two=2#privacy",
                 "https://omegaxyz.com/zh/policy/index.html", "#privacy", "?a=1&b=2",
-                "/not-a-published-page/", "/assets/site.css", "https://example.org/x"]
+                "/not-a-published-page/", "/assets/site.css", "https://example.org/x?a=1&b=2#case"]
         links = "\n\n".join(f"[Link]({url})" for url in urls)
         self.draft("post.md", "---\ntitle_zh: Article\ndate: 2026-01-01\n---\n" + links)
         self.draft("post.en.md", "Translation\n\n" + links)
@@ -106,6 +128,12 @@ class Publishing(unittest.TestCase):
                 a.feed(result[-1].decode())
                 for url in urls:
                     self.assertIn(url, a.hrefs)
+                    link = next(anchor for anchor in a.anchors if anchor.get("href") == url)
+                    if url.startswith("https://example.org/"):
+                        self.assertEqual(link["target"], "_blank")
+                        self.assertEqual(set(link["rel"].split()), {"noopener", "noreferrer"})
+                    else:
+                        self.assertNotEqual(link.get("target"), "_blank")
                 translation = "Translation" in result[-1].decode()
                 self.assertEqual(translation, lang == "en")
                 self.assertIn("Policy body", (self.out / lang / "policy/index.html").read_text())

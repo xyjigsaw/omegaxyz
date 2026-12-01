@@ -8,6 +8,7 @@ import re
 import shutil
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
@@ -1066,6 +1067,49 @@ def dedupe_html_ids(markup):
     return re.sub(r'\bid=(["\'])(.*?)\1', repl, markup, flags=re.I)
 
 
+class ExternalArticleLinks(HTMLParser):
+    """Patch only external anchor start tags; keep legacy HTML and code samples intact."""
+
+    def apply(self, markup):
+        if "<a" not in markup.lower():
+            return markup
+        self.line_starts = [0] + [m.end() for m in re.finditer(r"\n", markup)]
+        self.edits = []
+        self.feed(markup)
+        self.close()
+        parts, cursor = [], 0
+        for start, end, tag in self.edits:
+            parts.extend((markup[cursor:start], tag))
+            cursor = end
+        parts.append(markup[cursor:])
+        return "".join(parts)
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        values = dict(attrs)
+        href = (values.get("href") or "").strip()
+        if not href.lower().startswith(("https://", "http://", "//")):
+            return
+        try:
+            host = urlparse(href).hostname
+        except ValueError:
+            return
+        if not host or host in SOURCE_HOSTS:
+            return
+        rel = (values.get("rel") or "").lower().split()
+        if values.get("target") == "_blank" and {"noopener", "noreferrer"} <= set(rel) and "opener" not in rel:
+            return
+        tokens = dict.fromkeys([t for t in rel if t != "opener"] + ["noopener", "noreferrer"])
+        attrs = [(k, v) for k, v in attrs if k not in ("target", "rel")]
+        attrs.extend((("target", "_blank"), ("rel", " ".join(tokens))))
+        text = "".join(" " + k + (f'="{esc(v)}"' if v is not None else "") for k, v in attrs)
+        raw = self.get_starttag_text()
+        line, col = self.getpos()
+        start = self.line_starts[line - 1] + col
+        self.edits.append((start, start + len(raw), "<a" + text + ("/>" if raw.endswith("/>") else ">")))
+
+
 def rewrite_content(markup, lang, current_file, legacy):
     markup = markup or ""
     markup = re.sub(r"\[latexpage\]\s*", "", markup, flags=re.I)
@@ -1084,7 +1128,7 @@ def rewrite_content(markup, lang, current_file, legacy):
             rewritten = rewrite_srcset(value, lang, current_file, legacy)
         else:
             parsed = urlparse(value)
-            if parsed.query and ((not parsed.netloc and not parsed.scheme) or parsed.netloc.lower() in SOURCE_HOSTS):
+            if attr.lower() == "href" or (parsed.query and ((not parsed.netloc and not parsed.scheme) or parsed.netloc.lower() in SOURCE_HOSTS)):
                 value = html.unescape(value)
             rewritten = rewrite_url(value, lang, current_file, legacy)
         return f'{attr}={quote_char}{html.escape(rewritten, quote=True)}{quote_char}'
@@ -1092,7 +1136,7 @@ def rewrite_content(markup, lang, current_file, legacy):
     rewritten = re.sub(r'\b(href|src|srcset)=(["\'])(.*?)\2', repl, markup, flags=re.I)
     rewritten = re.sub(r"<img\b([^>]*)>", enhance_img_tag, rewritten, flags=re.I)
     rewritten = dedupe_html_ids(rewritten)
-    return rewritten
+    return ExternalArticleLinks().apply(rewritten)
 
 
 def strip_tags(markup):
