@@ -124,6 +124,51 @@ class Publishing(unittest.TestCase):
             self.assertFalse((self.posts / "archive/a-first.md").exists())
             dst.unlink()
 
+    def test_article_and_page_share_route_guard_before_build(self):
+        self.out.mkdir()
+        stamp = self.out / "index.html"
+        stamp.write_text("previous")
+        header = "---\ntitle: Test\ndate: 2026-12-01\n"
+        self.draft("first.md", header + "url: same/\n---\npost")
+        for url in ("/same/", "SAME", "zh/other", "tag/ios", "../bad", "index.html", "pages", "archive/page/2"):
+            with self.subTest(url=url):
+                self.draft("second.md", header + f"type: page\nurl: {url}\n---\npage")
+                with self.assertRaisesRegex(ValueError, "second.md.*URL"):
+                    site.main()
+                self.assertEqual(stamp.read_text(), "previous")
+
+    def test_no_implicit_replacement_of_imported_page(self):
+        site.DATA.write_text(json.dumps({"entries": [{"url": "policy/", "comments": [{"id": 17}]}]}))
+        self.draft("policy.md", "---\ntitle: Test\ndate: 2026-01-01\ntype: page\n---\n")
+        with self.assertRaisesRegex(ValueError, "policy.md.*duplicate URL.*site.json"):
+            site.load_site()
+
+    def test_case_conflicts_are_scoped_to_one_taxonomy(self):
+        self.draft("one.md", "---\ntitle: First\ndate: 2026-01-01\ntags: ios\ncategories: iOS\n---\n")
+        site.load_site()
+        self.draft("two.md", "---\ntitle: Second\ndate: 2026-01-02\ntags: iOS\n---\n")
+        with self.assertRaisesRegex(ValueError, "conflicting tags slugs"):
+            site.load_site()
+
+    def test_editorial_metadata_and_page_defaults(self):
+        header = "---\ntitle: Test\ndate: 2026-01-01\n"
+        for extra, problem in (("type: pages", "type"), ("modified: 2026-01-01 invalid", "modified"),
+                               ("tags: ../bad", "slug"), ("tags: en|x/y|EN", "slug")):
+            self.draft("sample.md", header + extra + "\n---\n")
+            with self.assertRaisesRegex(ValueError, "sample.md.*" + problem):
+                site.load_site()
+        for value in ("2026-1-1", "2026-01-01 31:00"):
+            with self.assertRaisesRegex(ValueError, "invalid date"):
+                site.validate_post_header("title", value, "source")
+        self.draft("sample.md", header + "type: page\ncategories: tech\ntags: ios, iPad|ipad|iPad\n---\n")
+        entry, = site.load_site()["entries"]
+        self.assertEqual(entry["url"], "sample/")
+        self.assertEqual([t["slug"] for t in entry["categories"]], ["tech"])
+        self.assertEqual([t["slug"] for t in entry["tags"]], ["ios", "ipad"])
+        self.draft("archive/unmatched.en.md", "Translation")
+        with self.assertRaisesRegex(ValueError, "unmatched.en.md.*no matching"):
+            site.load_site()
+
     def test_local_links_and_bilingual_archive_round_trip(self):
         urls = ["/zh/policy/", "/en/policy/index.html?one=1&two=2#privacy",
                 "https://omegaxyz.com/zh/policy/index.html", "#privacy", "?a=1&b=2",

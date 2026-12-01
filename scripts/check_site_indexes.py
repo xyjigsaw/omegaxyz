@@ -44,6 +44,7 @@ def main():
     for lang in ("zh", "en"):
         rows = json.loads((OUT / lang / "search-index.json").read_text(encoding="utf-8"))
         assert rows, lang
+        assert len({row["url"] for row in rows}) == len(rows), f"Duplicate {lang} search URLs"
         documents = set()
         for row in rows:
             path = row["url"]

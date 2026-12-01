@@ -13,17 +13,17 @@ for (const view of document.querySelectorAll(".exhibit-view")) {
   const image = view.querySelector("img");
   const caption = view.querySelector(".exhibit-caption");
   const controls = view.querySelector(".exhibit-switch");
-  controls.hidden = false;
   controls.addEventListener("click", event => {
-    const button = event.target.closest("button[data-src]");
-    if (!button || button.getAttribute("aria-pressed") === "true") return;
-    for (const item of controls.querySelectorAll("button")) {
-      item.setAttribute("aria-pressed", String(item === button));
-    }
-    image.alt = caption.textContent = button.dataset.alt;
+    const link = event.target.closest("a[data-src]");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.hasAttribute("aria-current")) return;
+    controls.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    link.setAttribute("aria-current", "true");
+    image.alt = caption.textContent = link.dataset.alt;
     image.loading = "eager";
-    image.src = button.dataset.src;
-    view.querySelector(".exhibit-screen").href = button.dataset.full || button.dataset.src;
+    image.src = link.dataset.src;
+    view.querySelector(".exhibit-screen").href = link.href;
   });
   image.addEventListener("load", () => {
     if (!reducedMotion.matches) image.animate([{opacity: .65}, {opacity: 1}], {duration: 200});

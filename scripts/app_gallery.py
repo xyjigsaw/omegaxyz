@@ -47,10 +47,24 @@ def gallery_body(lang, title):
     apps = json.loads(CATALOG.read_text(encoding="utf-8"))
     for i, app in enumerate(apps, 1):
         key, name = app["key"], escape(app["name"])
-        category, headline, description, alt_pad, alt_phone = map(escape, app[lang])
+        category, headline, description = map(escape, app[lang])
         icon = CDN + f"2026/12/app-gallery/{key}-icon.webp"
-        pad, phone = CDN + app["ipad"], CDN + app["iphone"]
-        pad_full = CDN + app.get("ipad_original", app["ipad"])
+        links = []
+        numbers = {}
+        if not app.get("screens"):
+            raise ValueError(f"{CATALOG}: {key} needs at least one screenshot")
+        for shot in app["screens"]:
+            device = escape(shot["device"])
+            numbers[device] = number = numbers.get(device, 0) + 1
+            src = CDN + escape(shot["src"])
+            full = CDN + escape(shot.get("original", shot["src"]))
+            caption = escape(shot[lang])
+            selected = ' aria-current="true"' if not links else ''
+            if not links:
+                first_src, first_full, first_caption = src, full, caption
+            links.append(f'<a href="{full}" data-src="{src}" data-alt="{caption}"{selected} '
+                         f'target="_blank" rel="noopener noreferrer" title="{caption}" '
+                         f'aria-label="{device} {number}: {caption}">{device} <b>{number:02}</b></a>')
         open_label = "打开完整截图" if zh else "Open full screenshot"
         posters.append(f"""
           <a class="exhibit-poster" data-work="{key}" href="#{key}">
@@ -75,14 +89,11 @@ def gallery_body(lang, title):
               </div>
             </div>
             <figure class="exhibit-view">
-              <a class="exhibit-screen" href="{pad_full}" target="_blank" rel="noopener noreferrer" title="{open_label}">
-                <img src="{pad}" alt="{alt_pad}" loading="lazy" decoding="async"></a>
+              <a class="exhibit-screen" href="{first_full}" target="_blank" rel="noopener noreferrer" title="{open_label}">
+                <img src="{first_src}" alt="{first_caption}" loading="lazy" decoding="async"></a>
               <figcaption>
-                <span class="exhibit-caption" aria-live="polite">{alt_pad}</span>
-                <span class="exhibit-switch" role="group" aria-label="{'设备截图' if zh else 'Device screenshots'}" hidden>
-                  <button type="button" data-src="{pad}" data-full="{pad_full}" data-alt="{alt_pad}" aria-pressed="true">iPad</button>
-                  <button type="button" data-src="{phone}" data-alt="{alt_phone}" aria-pressed="false">iPhone</button>
-                </span>
+                <span class="exhibit-caption" aria-live="polite">{first_caption}</span>
+                <span class="exhibit-switch" role="group" aria-label="{'设备截图' if zh else 'Device screenshots'}">{''.join(links)}</span>
               </figcaption>
             </figure>
           </section>""")

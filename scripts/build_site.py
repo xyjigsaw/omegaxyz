@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261201-home-pins-and-apps"
+ASSET_VERSION = "20261201-exhibit-editions"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -272,23 +272,41 @@ TERM_EN = {
 def load_site():
     site = json.loads(DATA.read_text(encoding="utf-8"))
     extras = load_extra_entries() + load_markdown_entries()
-    if extras:
-        for entry in extras:
-            entry["_authored"] = True
-        extra_urls = {entry["url"] for entry in extras}
-        site["entries"] = extras + [entry for entry in site["entries"] if entry.get("url") not in extra_urls]
+    owners = {entry["url"].strip("/").casefold(): f"{DATA}: {entry['url']}" for entry in site["entries"]}
+    for entry in extras:
+        source = entry.pop("_source")
+        url = entry.get("url", "").removeprefix("/").removesuffix("/")
+        parts = url.split("/")
+        if (not all(re.fullmatch(r"[\w~+-]+", part) for part in parts)
+                or parts[0].casefold() in {"zh", "en", "assets", "archive", "search", "pages", "categories", "tags", "category", "tag", "cname"}):
+            raise ValueError(f"{source}: invalid or reserved URL: {entry.get('url')!r}")
+        if url.casefold() in owners:
+            raise ValueError(f"{source}: duplicate URL {url}/; already owned by {owners[url.casefold()]}")
+        owners[url.casefold()] = source
+        if entry.get("type") not in {"page", "post"}:
+            raise ValueError(f"{source}: type must be post or page")
+        if entry["type"] == "page" and entry["slug"] in EXCLUDE_PAGE_SLUGS:
+            raise ValueError(f"{source}: reserved retired page slug: {entry['slug']}")
+        for kind in ("tags", "categories"):
+            for term in entry.get(kind, []):
+                if not re.fullmatch(r"[\w~+-]+", term["slug"]):
+                    raise ValueError(f"{source}: invalid {kind} slug: {term['slug']!r}")
+        entry["url"] = url + "/"
+        entry["_authored"] = True
+    site["entries"] = extras + site["entries"]
     site["entries"] = [
         entry for entry in site["entries"]
         if not (entry.get("type") == "page" and entry.get("slug") in EXCLUDE_PAGE_SLUGS | TEMP_HIDDEN_PAGE_SLUGS)
     ]
     for entry in site["entries"]:
-        override = PAGE_TITLE_ZH_OVERRIDE.get(entry.get("slug"))
+        page_key = entry["url"].strip("/") if entry.get("type") == "page" else ""
+        override = PAGE_TITLE_ZH_OVERRIDE.get(page_key)
         if override:
             entry["title_zh"] = override
-        override = PAGE_TITLE_EN_OVERRIDE.get(entry.get("slug"))
+        override = PAGE_TITLE_EN_OVERRIDE.get(page_key)
         if override:
             entry["title_en"] = override
-        if entry.get("slug") == "makefriends":
+        if page_key == "makefriends":
             entry["excerpt_zh"] = "欢迎交换友情链接。请先添加 OmegaXYZ 链接，再在评论区提交站点信息。"
             entry["excerpt_en"] = "Friend link exchange for independent blogs and technical sites. Please add OmegaXYZ first, then submit your site details in the comments."
         # Strip the stray WordPress [latexpage] shortcode wherever it leaked.
@@ -378,7 +396,10 @@ def load_extra_entries():
         return []
     entries = json.loads(EXTRA_ENTRIES.read_text(encoding="utf-8"))
     for i, entry in enumerate(entries):
-        validate_post_header(entry.get("title_zh"), entry.get("date"), f"{EXTRA_ENTRIES} (entry {i + 1})")
+        entry["_source"] = f"{EXTRA_ENTRIES} (entry {i + 1})"
+        validate_post_header(entry.get("title_zh"), entry.get("date"), entry["_source"])
+        if entry.get("modified"):
+            validate_date(entry["modified"], entry["_source"], "modified")
         for lang in ("zh", "en"):
             key = f"content_{lang}_file"
             if key in entry:
@@ -401,6 +422,10 @@ def load_markdown_entries():
     entries = []
     for path in sorted(POSTS_DIR.rglob("*.md")):
         if not is_post(path):
+            if path.name.endswith(".en.md") and path.parent != POSTS_DIR:
+                primary = path.with_name(path.name[:-6] + ".md")
+                if not primary.is_file():
+                    raise ValueError(f"{path}: no matching primary manuscript {primary.name}")
             continue
         entry = markdown_file_to_entry(path)
         entries.append(entry)
@@ -413,22 +438,32 @@ def validate_post_header(title, date, source):
     for field, value in (("title", title), ("date", date)):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{source}: missing or empty {field}")
-    try:
-        datetime.strptime(date.strip().split(" ", 1)[0], "%Y-%m-%d")
-    except ValueError as exc:
-        raise ValueError(f"{source}: invalid date; expected YYYY-MM-DD") from exc
+    validate_date(date, source, "date")
+
+
+def validate_date(value, source, field):
+    if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2}(?::\d{2})?)?", value):
+        try:
+            datetime.fromisoformat(value)
+            return
+        except ValueError:
+            pass
+    raise ValueError(f"{source}: invalid {field}; expected YYYY-MM-DD with optional HH:MM[:SS]")
 
 
 def markdown_file_to_entry(path):
     meta, body = parse_frontmatter(path.read_text(encoding="utf-8"))
     title = meta.get("title") or meta.get("title_zh")
     validate_post_header(title, meta.get("date"), path)
+    if "modified" in meta:
+        validate_date(meta["modified"], path, "modified")
     slug = (meta.get("slug") or path.stem).strip()
     date = meta["date"].strip()
     if len(date) <= 10:
         date += " 00:00:00"
     year, month, day = date_only(date).split("-")[:3]
-    url = meta.get("url") or f"{year}/{month}/{day}/{slug}/"
+    kind = meta.get("type", "post")
+    url = meta.get("url") or (f"{slug}/" if kind == "page" else f"{year}/{month}/{day}/{slug}/")
     if not url.endswith("/"):
         url += "/"
     content_zh = markdown_to_html(body)
@@ -445,7 +480,8 @@ def markdown_file_to_entry(path):
     excerpt_en = meta.get("excerpt_en") or (short_text(content_en, 140) if en_path.exists() else excerpt_zh)
     return {
         "id": 900000 + int(hashlib.md5(slug.encode("utf-8")).hexdigest()[:7], 16) % 99999,
-        "type": meta.get("type", "post"),
+        "_source": str(path),
+        "type": kind,
         "title_zh": title,
         "title_en": meta.get("title_en") or title,
         "excerpt_zh": excerpt_zh,
@@ -468,6 +504,8 @@ def markdown_file_to_entry(path):
 
 def resolve_md_terms(tokens):
     """Keep explicit labels; the shared registry resolves bare slugs after all files load."""
+    if isinstance(tokens, str):
+        tokens = tokens.split(",")
     terms = []
     for token in tokens:
         token = str(token).strip()
@@ -495,9 +533,13 @@ def normalize_taxonomy(entries):
     newest = sorted(entries, key=lambda e: (e.get("date", ""), e["url"]), reverse=True)
     for kind in ("categories", "tags"):
         registry = {}
+        spellings = {}
         for entry in newest:
             for term in entry.get(kind, []):
                 slug = term["slug"]
+                other = spellings.setdefault(slug.casefold(), slug)
+                if slug != other:
+                    raise ValueError(f"{entry['url']}: conflicting {kind} slugs: {slug!r} and {other!r}; use one spelling")
                 labels = registry.setdefault(slug, {"slug": slug})
                 if term.get("name") and term["name"] != slug:
                     labels.setdefault("name", term["name"])
@@ -1404,14 +1446,15 @@ def render_page_card(entry, lang, current_file):
         "webhistory": {"zh": "从建站至今的重要更新与迁移记录。", "en": "A timeline of changes, milestones and migrations at OmegaXYZ."},
         "archive": {"zh": "按关键词、分类或标签浏览历史文章。", "en": "Explore articles by keyword, category or tag."},
     }
-    summary = summaries.get(entry["slug"])
+    route = entry["url"].strip("/")
+    summary = summaries.get(route)
     excerpt = summary[lang] if summary else short_text(entry.get(f"excerpt_{lang}") or entry.get(f"content_{lang}", ""), 132)
     return f"""
     <a class="page-card" href="{href}">
       <time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time>
       <strong>{esc(entry[f'title_{lang}'])}</strong>
       <span class="page-card-excerpt">{esc(excerpt)}</span>
-      <span class="page-card-route" aria-hidden="true">{NAV_ICONS["pages"]}<span>/{esc(entry["slug"])}/</span><b>→</b></span>
+      <span class="page-card-route" aria-hidden="true">{NAV_ICONS["pages"]}<span>/{esc(route)}/</span><b>→</b></span>
     </a>
     """
 
@@ -1722,7 +1765,7 @@ def render_article_graph(entry, lang, site):
 
 
 def render_entry(entry, lang, legacy, site, sections=None):
-    if entry["type"] == "page" and entry["slug"] == "apps":
+    if entry["type"] == "page" and entry["url"].strip("/") == "apps":
         current = path_to_file(entry_path(entry, lang))
         return layout(current, lang, entry[f"title_{lang}"], gallery_body(lang, entry[f"title_{lang}"]),
                       entry[f"excerpt_{lang}"], entry_path(entry, "en" if lang == "zh" else "zh"),

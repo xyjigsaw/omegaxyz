@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const {chromium} = require("playwright");
+const catalog = require("../content/app-gallery.json");
 const base = new URL(process.env.SITE_PREVIEW || "http://127.0.0.1:4173/");
 
 async function check(browser, lang, width, js) {
@@ -15,13 +16,13 @@ async function check(browser, lang, width, js) {
     await page.goto(new URL(lang + "/pages/", base).href);
     await page.locator('a.page-card[href*="/apps/"]').click();
     const posters = page.locator(".exhibit-poster"), works = page.locator(".exhibit-work");
-    assert.equal(await works.count(), 3);
-    assert.equal(await posters.count(), 3);
+    assert.equal(await works.count(), catalog.length);
+    assert.equal(await posters.count(), catalog.length);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if (mobile) assert.equal(await posters.first().locator("svg > *").first().evaluate(el => getComputedStyle(el).animationName), "none");
     const url = page.url().replace(/index\.html$/, "");
     const md = await (await page.request.get(new URL("index.md", url).href)).text();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < catalog.length; i++) {
       const work = works.nth(i), id = await work.getAttribute("id");
       assert.ok(md.includes(await work.locator("h2").innerText()));
       assert.equal(await posters.nth(i).getAttribute("href"), "#" + id);
@@ -34,23 +35,33 @@ async function check(browser, lang, width, js) {
         assert.ok((await page.request.get(new URL(href, base).href)).ok());
       }
       const controls = work.locator(".exhibit-switch");
-      assert.equal(await controls.isVisible(), js);
-      if (!js) continue;
-      for (const device of ["iPhone", "iPad"]) {
-        const button = controls.getByRole("button", {name: device, exact: true});
-        await button.click();
-        assert.equal(await button.getAttribute("aria-pressed"), "true");
-        assert.equal(await work.locator(".exhibit-screen img").getAttribute("src"), await button.getAttribute("data-src"));
-        assert.equal(await work.locator(".exhibit-caption").innerText(), await button.getAttribute("data-alt"));
-        assert.equal(await work.locator(".exhibit-screen").getAttribute("href"), (await button.getAttribute("data-full")) || (await button.getAttribute("data-src")));
+      assert.equal(id, catalog[i].key);
+      const shots = catalog[i].screens;
+      const options = controls.getByRole("link");
+      const cdn = "https://cdn.omegaxyz.com/";
+      assert.equal(await options.count(), shots.length);
+      assert.equal(await work.locator(".exhibit-screen img").getAttribute("src"), cdn + shots[0].src);
+      for (const j of [...shots.keys(), 0]) {
+        const link = options.nth(j), shot = shots[j];
+        assert.equal(await link.getAttribute("href"), cdn + (shot.original || shot.src));
+        assert.equal(await link.getAttribute("target"), "_blank");
+        if (!js) continue;
+        await link.focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await controls.locator("[aria-current]").count(), 1);
+        assert.equal(await link.getAttribute("aria-current"), "true");
+        assert.equal(await work.locator(".exhibit-screen img").getAttribute("src"), cdn + shot.src);
+        assert.equal(await work.locator(".exhibit-caption").innerText(), shot[lang]);
+        assert.equal(await work.locator(".exhibit-screen").getAttribute("href"), cdn + (shot.original || shot.src));
       }
     }
     await posters.last().focus();
     await page.keyboard.press("Enter");
-    await page.waitForURL(u => u.hash === "#idevtools");
+    const last = "#" + catalog.at(-1).key;
+    await page.waitForURL(u => u.hash === last);
     if (js) {
       await page.locator(".nav-lang").click();
-      await page.waitForURL(u => !u.pathname.startsWith("/" + lang + "/") && u.hash === "#idevtools");
+      await page.waitForURL(u => !u.pathname.startsWith("/" + lang + "/") && u.hash === last);
     }
     assert.deepEqual(errors, []);
     console.log("App gallery:", lang, width, js ? "interactive" : "no JavaScript", "OK");

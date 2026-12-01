@@ -158,9 +158,18 @@ async function exercise(browser, lang) {
     assert.equal(await searchLinks.count(),0);
     assert.match(await p.locator(".search-feedback").innerText(), /this type|该类型/);
     await box.fill("Python");
-    await Promise.all([p.waitForNavigation(), box.press("Enter")]);
+    // Editing the query also calls replaceState. Wait for the submitted document,
+    // not a same-document URL change before its filters have been initialized.
+    const [submission] = await Promise.all([
+      p.waitForResponse(r => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/" + lang + "/search/"),
+      p.waitForEvent("domcontentloaded"),
+      box.press("Enter")
+    ]);
+    assert.equal(new URL(submission.url()).searchParams.get("type"), "page");
+    assert.equal(new URL(submission.url()).searchParams.get("q"), "Python");
     assert.equal(await type("page").getAttribute("aria-pressed"), "true");
-    await p.locator(".nav-lang").click();
+    await Promise.all([p.waitForEvent("domcontentloaded"), p.locator(".nav-lang").click()]);
+    assert.equal(new URL(p.url()).pathname.replace(/index\.html$/, ""), "/" + other + "/search/");
     assert.equal(await type("page").getAttribute("aria-pressed"), "true");
     assert.equal(await box.inputValue(), "Python");
     await type("all").click();

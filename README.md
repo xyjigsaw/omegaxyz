@@ -55,6 +55,8 @@ GitHub Actions 会在服务器上重新生成 `docs/`，然后部署到 GitHub P
 
 推荐用 Markdown：复制 `content/posts/example.md` 到 `content/posts/你的文件名.md`，填写标题、日期和正文。英文译文写在同目录的 `你的文件名.en.md`，不必重复元数据。修改已发布的 Markdown 文章请直接编辑 `content/posts/archive/` 里的原文件，保留原日期和 slug。主稿缺标题或日期，或新稿与归档目录中的中文或英文文件重名，都会停止本次发布，不会替换线上站点。
 
+Markdown 默认是 `type: post`，网址为 `年/月/日/slug/`；写 `type: page` 是独立页面，默认网址为 `slug/`。两者都可以用 `url` 指定路径，不带语言前缀，不能与其他稿件、迁移页面或归档、搜索、分类等系统入口重名。发布日期和修改日期用 `YYYY-MM-DD`，可带 24 小时时间（如 `2026-12-01 14:30:00`）。分类、标签支持单值、逗号分隔或方括号列表。发布失败时先看 Actions 提示的稿件和字段，修改原稿后再推送；不需要删除线上文件。
+
 正文可以直接使用带 `/zh/`、`/en/` 的正式网址、查询参数或章节锚点。只有能确定目标的旧站内容地址会转换到相应语言；不会因正文里出现某个网址就创建跳转页。也可以继续使用下面的 HTML + JSON 方式。
 
 正文里的外部网页、CDN 原图、PDF 和视频链接会自动在新标签页打开，中英文一致；不需要在 Markdown 里手写 HTML。站内链接和章节锚点留在当前页，即使旧稿写了 `target="_blank"` 也会自动纠正。发布前会逐页检查这两种打开方式。
@@ -116,7 +118,7 @@ content/my-post.en.html
 - 发布文章或正文型独立页面后，每个语言版本的网址末尾都有 `index.md`。只有文章在正文前后显示“打开 Markdown”和“复制 Markdown”；独立页面保留同样的正文地址，不展示按钮。不下载图片，保留其 CDN 地址、代码和 LaTeX；归档评论、Giscus 和访问统计不在导出范围内。无需手写或提交这些生成文件。
 - 当前语言的搜索索引（`/zh/search-index.json`、`/en/search-index.json`）中，可导出的条目还有 `markdown` 地址。网页头部也声明对应 Markdown、RSS 和 Atom 链接。
 
-「全部页面」中的 iOS 应用展墙位于 `/zh/apps/` 和 `/en/apps/`。两种语言共用 `content/app-gallery.json` 中的展品顺序、商店标识、文章路径与设备截图；中英文介绍及图片说明分别填写在 `zh`、`en` 中。截图路径相对 CDN 根目录；图标位于 CDN 的 `2026/12/app-gallery/<key>-icon.webp`。未来新增展品时，也应有对应的双语 `<key>-privacy/` 页面，并更新展墙在 `content/extra_entries.json` 的摘要。
+「全部页面」中的 iOS 应用展墙位于 `/zh/apps/` 和 `/en/apps/`。两种语言共用 `content/app-gallery.json`。新增截图时，在对应 App 的 `screens` 数组追加一项，包含 `device`（iPad 或 iPhone）、`src`（相对 CDN 根目录的预览图路径）及 `zh`、`en`（图片说明）。可用 `original` 指向更高分辨率的原图。第一张是默认展示图，优先使用 iPad 横屏；其余图片在切换时才加载，序号自动生成。不要把图片提交到仓库。图标仍位于 CDN 的 `2026/12/app-gallery/<key>-icon.webp`。未来新增展品时，也应有对应的双语 `<key>-privacy/` 页面，并更新展墙在 `content/extra_entries.json` 的摘要。
 - 中文：[RSS](https://omegaxyz.com/zh/rss.xml)、[Atom](https://omegaxyz.com/zh/atom.xml)；英文：[RSS](https://omegaxyz.com/en/rss.xml)、[Atom](https://omegaxyz.com/en/atom.xml)。页脚有当前语言的订阅入口。两种格式各提供最近发布或更新的 50 条摘要，链接回正式网页。搜索、文章列表、图谱和留言讨论不作为稿件推送。
 - 修改正文、标题或摘要后，Actions 比较两种语言各自的内容指纹，自动更新变化的那一版。首次导入沿用原发表或修改时间；以后新增的旧日期稿也会进入更新流。文章按正式网址识别，同一网址的修改不会产生重复条目。RSS 保留原发表时间，Atom 区分发表与更新时间；阅读器是否把修订重新标为未读取决于客户端。
 - `data/feed-state.json` 只保存公开路径、内容指纹和更新时间，由 Actions 自动维护，不要手动删除或编辑。样式修改、评论数量变化、草稿自动归档或无内容变化的重建不会刷新发文时间。

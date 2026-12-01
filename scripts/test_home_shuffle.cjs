@@ -23,7 +23,7 @@ async function check(browser, lang) {
     const status = page.locator(".home-list-status"), fixture = page.locator("[data-shuffled]");
     await visit();
     const works = page.locator(".works-strip");
-    assert.equal(await works.locator("img").count(), 3);
+    assert.equal(await works.locator("img").count(), require("../content/app-gallery.json").length);
     for (const a of await works.locator("a").all()) assert.ok((await a.getAttribute("href")).startsWith("/" + lang + "/apps/"));
     assert.ok(await works.evaluate(el => Boolean(el.previousElementSibling?.querySelector(".page-strip"))));
     const archive = new URL(lang + "/archive/", base);

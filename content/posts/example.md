@@ -10,7 +10,7 @@ title_en: A Post Written in Markdown
 date: 2026-05-30
 slug: example-markdown-post
 categories: [tech, machine-learning]
-tags: [AI, LLM, 想法生成|idea-generation]
+tags: [ai, llm, 想法生成|idea-generation]
 excerpt: 一句话摘要，会显示在列表页和分享卡片里。
 excerpt_en: A one-line summary for list pages and share cards.
 thumbnail: https://cdn.omegaxyz.com/2020/01/AI-GIF.gif

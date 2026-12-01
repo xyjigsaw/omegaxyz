@@ -83,7 +83,7 @@
 }
 .exhibit-store span { font-size: 1.1rem; }
 .exhibit-screen {
-  height: 330px; display: grid; place-items: center; background: var(--plate);
+  height: 330px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--plate);
   padding: 20px; border-radius: 5px; overflow: hidden;
 }
 .exhibit-screen img {
@@ -95,14 +95,16 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 4px 12px; margin-top: 8px; color: var(--muted); font-size: .77rem;
 }
-.exhibit-switch:not([hidden]) {
-  display: inline-flex; padding: 2px; border: 1px solid var(--gallery-rule); border-radius: 5px;
+.exhibit-switch {
+  display: flex; flex-wrap: wrap; gap: 3px; align-items: center;
 }
-.exhibit-switch button {
-  appearance: none; border: 0; border-radius: 3px; background: transparent;
-  color: var(--ink); padding: 5px 9px; font: 550 .75rem/1.4 system-ui; cursor: pointer;
+.exhibit-switch a {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px;
+  border-radius: 4px; color: var(--ink); text-decoration: none; font: 550 .75rem/1.4 system-ui;
 }
-.exhibit-switch button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.exhibit-switch b { font-variant-numeric: tabular-nums; font-size: .68rem; }
+.exhibit-switch a:hover { background: var(--plate); }
+.exhibit-switch a[aria-current] { background: var(--ink); color: var(--bg); }
 @media (prefers-reduced-motion: no-preference) {
   .exhibit-print > * { transform-origin: center; transform-box: fill-box; animation: print-register .9s ease-out backwards; }
   [data-work="menu-bar"] .exhibit-print > * { animation-delay: .1s; }
@@ -140,7 +142,7 @@
   .exhibit-copy .exhibit-headline { margin-top: 9px; }
   .exhibit-links { margin-top: 12px; }
   .exhibit-screen { height: 235px; }
-  .exhibit-switch button { min-height: 36px; }
+  .exhibit-switch a { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html:has(.app-gallery) { scroll-behavior: auto; }

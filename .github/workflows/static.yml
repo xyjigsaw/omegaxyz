@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/master'
     permissions:
       contents: write
       discussions: read
