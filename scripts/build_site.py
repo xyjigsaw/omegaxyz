@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-page-prints"
+ASSET_VERSION = "20261202-card-backdrops"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1429,20 +1429,24 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
 """
 
 
-# Small single-ink prints shared by the compact home links and the directory.
+# These prints deliberately extend beyond the viewBox, like cropped sheets of engraved paper.
+RIPPLE_PRINT = ''.join(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>' for cx, cy in ((56, 92), (155, -5))
+                       for r in range(16, 164, 13))
+FOLD_PRINT = ''.join(f'<path d="M-25 {y+42} 61 {y+9} 94 {y+23} 180 {y-26}"/>' for y in range(-30, 148, 10))
+WAVE_PRINT = ''.join(f'<path d="M-15 {y} C27 {y+10} 50 {126-y//2} 84 {63-y//4} S133 {y-22} 177 {y+6}"/>'
+                     for y in range(-8, 130, 9))
+ORBIT_PRINT = ''.join(f'<ellipse cx="101" cy="54" rx="{r}" ry="64" transform="rotate(-24 101 54)"/>'
+                      for r in (12, 27, 42, 57, 72, 87, 102, 117))
+MESH_PRINT = ('<path d="M-14 73 27 29 69 49 102 9 148 31 181-5M-14 73l57 32 26-56 46 34 33-52 29 72'
+              'M27 29l16 76 72-22 62 20M69 49l79-18M102 9l13 74M43 105l44 28 28-50"/>'
+              + ''.join(f'<circle cx="{x}" cy="{y}" r="2" fill="currentColor"/>' for x, y in
+                        ((27, 29), (69, 49), (102, 9), (148, 31), (43, 105), (115, 83))))
 PAGE_PRINTS = {
-    "friends": ("jade", '<circle cx="23" cy="20" r="11"/><circle cx="34" cy="20" r="11"/>'),
-    "makefriends": ("iris", '<path d="m12 15 9-5 9 5v10l-9 5-9-5zm17 0 9-5 9 5v10l-9 5-9-5"/>'),
-    "article-graph": ("iris", '<path d="m10 28 15-17 12 17 11-17M10 28h27M25 11h23"/>' +
-                      ''.join(f'<circle cx="{x}" cy="{y}" r="2.8" class="print-node"/>' for x, y in ((10,28),(25,11),(37,28),(48,11)))),
-    "comment": ("coral", '<path d="M4 21h11l4-7 5 15 6-23 5 25 5-14 3 4h11"/>'),
-    "webhistory": ("ochre", '<path d="M10 9v21h40M14 26h9v-7h10v-7h12V7M16 34v-2m10 2v-2m10 2v-2m10 2v-2"/>'),
-    "apps": ("jade", '<g transform="rotate(-12 28 20)"><rect x="9" y="9" width="20" height="22" rx="4"/><rect x="19" y="9" width="20" height="22" rx="4" class="print-node"/><rect x="29" y="9" width="20" height="22" rx="4" class="print-node"/></g>'),
-    "privacy": ("slate", '<path d="m28 5 13 5v9c0 8-8 14-13 17-5-3-13-9-13-17v-9zm0 5 8 3v6c0 5-4 9-8 12z"/>'),
-    "about": ("slate", '<circle cx="28" cy="20" r="15"/><circle cx="28" cy="16" r="4"/><path d="M18 29c3-10 17-10 20 0"/>'),
-    "navigator": ("jade", '<circle cx="28" cy="20" r="15"/><path d="m36 10-5 14-12 6 6-14zm-11 6 6 8"/>'),
-    "archive": ("ochre", '<path d="m8 16 20-9 20 9-20 9zm0 6 20 9 20-9m-40 6 20 9 20-9"/>'),
-    "page": ("slate", '<path d="M16 6h17l8 8v20H16zm17 0v8h8M21 20h14m-14 6h10"/>'),
+    "friends": ("jade", RIPPLE_PRINT), "makefriends": ("iris", ORBIT_PRINT),
+    "article-graph": ("iris", MESH_PRINT), "comment": ("coral", WAVE_PRINT),
+    "webhistory": ("ochre", FOLD_PRINT), "apps": ("jade", FOLD_PRINT),
+    "privacy": ("slate", RIPPLE_PRINT), "about": ("slate", ORBIT_PRINT),
+    "navigator": ("jade", MESH_PRINT), "archive": ("ochre", WAVE_PRINT), "page": ("slate", FOLD_PRINT),
 }
 
 
@@ -1450,7 +1454,7 @@ def page_print(route):
     key = "privacy" if route.endswith("-privacy") else "navigator" if route.endswith("navigator") else route
     tone, art = PAGE_PRINTS.get(key, PAGE_PRINTS["page"])
     return (f'<span class="page-print" data-tone="{tone}" aria-hidden="true">'
-            f'<svg viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.4" '
+            f'<svg viewBox="0 0 160 110" preserveAspectRatio="xMaxYMid slice" fill="none" stroke="currentColor" stroke-width=".85" '
             f'stroke-linecap="round" stroke-linejoin="round">{art}</svg></span>')
 
 
@@ -1477,7 +1481,8 @@ def render_page_card(entry, lang, current_file):
     excerpt = summary[lang] if summary else short_text(entry.get(f"excerpt_{lang}") or entry.get(f"content_{lang}", ""), 132)
     return f"""
     <a class="page-card" href="{href}">
-      <span class="page-card-head">{page_print(route)}<time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time></span>
+      {page_print(route)}
+      <time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time>
       <strong>{esc(entry[f'title_{lang}'])}</strong>
       <span class="page-card-excerpt">{esc(excerpt)}</span>
       <span class="page-card-route" aria-hidden="true"><span>/{esc(route)}/</span><b>→</b></span>

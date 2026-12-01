@@ -51,6 +51,20 @@ async function checkScreenshots(page, lang) {
   assert.equal(await screen.evaluate(el => el === document.activeElement), true);
 }
 
+async function checkCardBackdrops(cards) {
+  assert.ok(await cards.count() > 0);
+  for (const card of await cards.all()) {
+    assert.equal(await card.evaluate(el => {
+      const print = el.querySelector(':scope > .page-print[aria-hidden="true"]');
+      if (!print?.querySelector("svg")) return false;
+      const style = getComputedStyle(print);
+      return style.position === "absolute" && style.pointerEvents === "none" &&
+        style.zIndex === "-1" && Math.abs(print.offsetWidth - el.clientWidth) <= 1 &&
+        Math.abs(print.offsetHeight - el.clientHeight) <= 1;
+    }), true, "Artwork should cover the card behind its text, not occupy an icon slot");
+  }
+}
+
 async function check(browser, lang, width, js) {
   const mobile = width < 700;
   const context = await browser.newContext({viewport: {width, height: 850}, javaScriptEnabled: js,
@@ -63,8 +77,7 @@ async function check(browser, lang, width, js) {
     await page.route("**/*", route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
     await page.goto(new URL(lang + "/pages/", base).href);
     const cards = page.locator(".page-card");
-    assert.ok(await cards.count() > 0);
-    assert.equal(await cards.locator(".page-print svg").count(), await cards.count());
+    await checkCardBackdrops(cards);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.locator('a.page-card[href*="/apps/"]').click();
     const posters = page.locator(".exhibit-poster"), works = page.locator(".exhibit-work");
@@ -118,8 +131,7 @@ async function check(browser, lang, width, js) {
     }
     await page.goto(new URL(lang + "/", base).href);
     const links = page.locator(".page-strip .page-link");
-    assert.ok(await links.count() > 0);
-    assert.equal(await links.locator(".page-print svg").count(), await links.count());
+    await checkCardBackdrops(links);
     assert.equal(await links.locator('img').count(), 0);
     assert.deepEqual(errors, []);
     console.log("App gallery:", lang, width, js ? "interactive" : "no JavaScript", "OK");

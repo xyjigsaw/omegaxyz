@@ -776,12 +776,13 @@ a.pill:hover {
   gap: 12px;
 }
 .page-link {
+  position: relative; isolation: isolate; overflow: hidden;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 64px;
-  padding: 8px 14px 8px 8px;
+  padding: 10px 16px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--panel);
@@ -792,8 +793,8 @@ a.pill:hover {
 .page-link strong { font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; }
 .page-print {
   --paper: #e1e8ed; --pigment: #354e61;
-  position: relative; display: grid; place-items: center; overflow: hidden; isolation: isolate;
-  width: 52px; height: 44px; border-radius: 3px; color: var(--pigment); background: var(--paper);
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  color: var(--pigment); background: linear-gradient(105deg, transparent 22%, var(--paper) 120%);
 }
 .page-print[data-tone="jade"] { --paper: #cce9db; --pigment: #155946; }
 .page-print[data-tone="iris"] { --paper: #dfe3fb; --pigment: #454087; }
@@ -804,14 +805,14 @@ a.pill:hover {
 :root[data-theme="dark"] .page-print[data-tone="iris"] { --paper: #323455; --pigment: #c8c4ff; }
 :root[data-theme="dark"] .page-print[data-tone="coral"] { --paper: #4b302c; --pigment: #f7bba7; }
 :root[data-theme="dark"] .page-print[data-tone="ochre"] { --paper: #3e3928; --pigment: #ebd793; }
-.page-print::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .12;
-  background: repeating-linear-gradient(125deg, transparent 0 5px, currentColor 5px 6px);
+.page-print svg {
+  position: absolute; inset: 0 0 0 auto; width: 66%; height: 100%; opacity: .32;
+  mask-image: linear-gradient(to right, transparent, #000 75%);
 }
-.page-print svg { width: 100%; height: 100%; max-width: 72px; padding: 2px; }
-.page-print .print-node { fill: var(--paper); }
-.page-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 3px; }
-.page-card-head .page-print { width: 76px; height: 46px; }
+.page-card .page-print {
+  background: linear-gradient(220deg, var(--paper) -15%, transparent 65%);
+  mask-image: linear-gradient(to bottom, #000 4%, #0006 55%, transparent 90%);
+}
 .page-link-go {
   flex: 0 0 auto;
   color: var(--muted);
@@ -825,8 +826,8 @@ a.pill:hover {
 .page-link:is(:hover,:focus-visible) .page-link-go { color: var(--accent); }
 :is(.page-link,.page-card):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-  .page-print svg { transition: transform 200ms ease; }
-  :is(.page-link,.page-card):hover .page-print svg { transform: scale(1.08); }
+  .page-print svg { transform-origin: right center; transition: transform 320ms ease; }
+  :is(.page-link,.page-card):hover .page-print svg { transform: scale(1.05); }
   .page-link:hover .page-link-go { transform: translateX(2px); }
 }
 .directory-page { --dir-mono: ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -883,7 +884,7 @@ a.pill:hover {
   max-width: 100%;
 }
 .page-card {
-  position: relative;
+  position: relative; isolation: isolate;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -942,8 +943,7 @@ a.pill:hover {
 .page-card-route span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-card-route b { color: var(--accent); font: 1.15rem/1 var(--dir-mono); }
 @media (max-width: 560px) {
-  .page-strip .page-link { gap: 7px; padding: 7px; min-height: 54px; }
-  .page-link .page-print { width: 36px; height: 36px; }
+  .page-strip .page-link { gap: 7px; padding: 9px 12px; min-height: 54px; }
 }
 @media (min-width: 360px) and (max-width: 560px) {
   .band .page-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
