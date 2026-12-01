@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261201-phone-landscape-text"
+ASSET_VERSION = "20261202-page-prints"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1429,14 +1429,35 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
 """
 
 
-def render_page_link(entry, lang, current_file):
-    href = rel_url(current_file, path_to_file(entry_path(entry, lang)))
-    return f"""
-    <a class="page-link" href="{href}">
-      <strong>{esc(entry[f'title_{lang}'])}</strong>
-      <span class="page-link-go" aria-hidden="true">→</span>
-    </a>
-    """
+# Small single-ink prints shared by the compact home links and the directory.
+PAGE_PRINTS = {
+    "friends": ("jade", '<circle cx="23" cy="20" r="11"/><circle cx="34" cy="20" r="11"/>'),
+    "makefriends": ("iris", '<path d="m12 15 9-5 9 5v10l-9 5-9-5zm17 0 9-5 9 5v10l-9 5-9-5"/>'),
+    "article-graph": ("iris", '<path d="m10 28 15-17 12 17 11-17M10 28h27M25 11h23"/>' +
+                      ''.join(f'<circle cx="{x}" cy="{y}" r="2.8" class="print-node"/>' for x, y in ((10,28),(25,11),(37,28),(48,11)))),
+    "comment": ("coral", '<path d="M4 21h11l4-7 5 15 6-23 5 25 5-14 3 4h11"/>'),
+    "webhistory": ("ochre", '<path d="M10 9v21h40M14 26h9v-7h10v-7h12V7M16 34v-2m10 2v-2m10 2v-2m10 2v-2"/>'),
+    "apps": ("jade", '<g transform="rotate(-12 28 20)"><rect x="9" y="9" width="20" height="22" rx="4"/><rect x="19" y="9" width="20" height="22" rx="4" class="print-node"/><rect x="29" y="9" width="20" height="22" rx="4" class="print-node"/></g>'),
+    "privacy": ("slate", '<path d="m28 5 13 5v9c0 8-8 14-13 17-5-3-13-9-13-17v-9zm0 5 8 3v6c0 5-4 9-8 12z"/>'),
+    "about": ("slate", '<circle cx="28" cy="20" r="15"/><circle cx="28" cy="16" r="4"/><path d="M18 29c3-10 17-10 20 0"/>'),
+    "navigator": ("jade", '<circle cx="28" cy="20" r="15"/><path d="m36 10-5 14-12 6 6-14zm-11 6 6 8"/>'),
+    "archive": ("ochre", '<path d="m8 16 20-9 20 9-20 9zm0 6 20 9 20-9m-40 6 20 9 20-9"/>'),
+    "page": ("slate", '<path d="M16 6h17l8 8v20H16zm17 0v8h8M21 20h14m-14 6h10"/>'),
+}
+
+
+def page_print(route):
+    key = "privacy" if route.endswith("-privacy") else "navigator" if route.endswith("navigator") else route
+    tone, art = PAGE_PRINTS.get(key, PAGE_PRINTS["page"])
+    return (f'<span class="page-print" data-tone="{tone}" aria-hidden="true">'
+            f'<svg viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="1.4" '
+            f'stroke-linecap="round" stroke-linejoin="round">{art}</svg></span>')
+
+
+def render_page_link(title, route, href, external=False):
+    attrs = ' target="_blank" rel="noopener noreferrer"' if external else ''
+    return (f'<a class="page-link" href="{esc(href)}"{attrs}>{page_print(route)}<strong>{esc(title)}</strong>'
+            f'<span class="page-link-go" aria-hidden="true">{"↗" if external else "→"}</span></a>')
 
 
 def render_page_card(entry, lang, current_file):
@@ -1445,16 +1466,21 @@ def render_page_card(entry, lang, current_file):
         "friends": {"zh": "独立博客与技术社区的友链目录。", "en": "Independent blogs and technical communities in the OmegaXYZ directory."},
         "webhistory": {"zh": "从建站至今的重要更新与迁移记录。", "en": "A timeline of changes, milestones and migrations at OmegaXYZ."},
         "archive": {"zh": "按关键词、分类或标签浏览历史文章。", "en": "Explore articles by keyword, category or tag."},
+        "menu-bar-privacy": {"zh": "Menu Bar 如何在设备上处理系统状态与剪贴板信息。", "en": "How Menu Bar handles system readouts and clipboard information on your device."},
+        "idevtools-privacy": {"zh": "iDevTools 在 Safari 中能访问哪些调试数据，以及如何处理这些数据。", "en": "What iDevTools can access while inspecting a Safari page, and how it handles that data."},
+        "privacy": {"zh": "本站如何处理评论、Cookie 及访问数据。", "en": "How this site handles comments, cookies and visitor data."},
+        "evolutionary-algorithm-navigator": {"zh": "从基础术语到算法实现，按主题查阅进化计算资料。", "en": "A subject guide to evolutionary computation, from terminology to implementations."},
+        "python_navigator": {"zh": "按主题查阅 Python 笔记、代码示例与常见问题。", "en": "Python notes, code examples and common questions, organized by topic."},
     }
     route = entry["url"].strip("/")
     summary = summaries.get(route)
     excerpt = summary[lang] if summary else short_text(entry.get(f"excerpt_{lang}") or entry.get(f"content_{lang}", ""), 132)
     return f"""
     <a class="page-card" href="{href}">
-      <time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time>
+      <span class="page-card-head">{page_print(route)}<time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time></span>
       <strong>{esc(entry[f'title_{lang}'])}</strong>
       <span class="page-card-excerpt">{esc(excerpt)}</span>
-      <span class="page-card-route" aria-hidden="true">{NAV_ICONS["pages"]}<span>/{esc(route)}/</span><b>→</b></span>
+      <span class="page-card-route" aria-hidden="true"><span>/{esc(route)}/</span><b>→</b></span>
     </a>
     """
 
@@ -1503,11 +1529,9 @@ def render_home(site, lang, current=None):
         key=lambda p: priority_slugs.index(p["slug"]) if p["slug"] in priority_slugs else len(priority_slugs),
     )
     about_label = "关于我" if lang == "zh" else "About Me"
-    page_links = "".join(render_page_link(e, lang, current) for e in ordered_pages[:5])
-    page_links += (
-        '<a class="page-link" href="https://cv.omegaxyz.com/" target="_blank" rel="noopener noreferrer">'
-        f'<strong>{esc(about_label)}</strong><span class="page-link-go" aria-hidden="true">↗</span></a>'
-    )
+    page_links = "".join(render_page_link(e[f"title_{lang}"], e["slug"], rel_url(current, path_to_file(entry_path(e, lang))))
+                         for e in ordered_pages[:5])
+    page_links += render_page_link(about_label, "about", "https://cv.omegaxyz.com/", external=True)
     term_counts = {}
     for entry in posts:
         for term in entry["categories"]:

@@ -43,6 +43,9 @@ def gallery_strip(lang):
 
 def gallery_body(lang, title):
     zh = lang == "zh"
+    feedback = (f'<div class="shot-feedback"><span role="status" data-pending="{"正在加载截图…" if zh else "Loading screenshot…"}" '
+                f'data-failed="{"截图未能加载" if zh else "Screenshot could not load"}"></span>'
+                f'<button type="button" class="shot-retry" hidden>{"重试" if zh else "Retry"}</button></div>')
     posters, details = [], []
     apps = json.loads(CATALOG.read_text(encoding="utf-8"))
     for i, app in enumerate(apps, 1):
@@ -89,8 +92,10 @@ def gallery_body(lang, title):
               </div>
             </div>
             <figure class="exhibit-view">
+              <div class="shot-frame">
               <a class="exhibit-screen" href="{first_full}" target="_blank" rel="noopener noreferrer" title="{open_label}">
                 <img src="{first_src}" alt="{first_caption}" loading="lazy" decoding="async"></a>
+              {feedback}</div>
               <figcaption>
                 <span class="exhibit-caption" aria-live="polite">{first_caption}</span>
                 <span class="exhibit-switch" role="group" aria-label="{'设备截图' if zh else 'Device screenshots'}">{''.join(links)}</span>
@@ -105,4 +110,10 @@ def gallery_body(lang, title):
         </header>
         <nav class="exhibit-wall" aria-label="{'展出应用' if zh else 'Exhibited apps'}">{''.join(posters)}</nav>
         <div class="exhibit-works">{''.join(details)}</div>
+        <dialog class="shot-dialog" aria-labelledby="shot-title">
+          <header><strong id="shot-title"></strong>
+            <a class="shot-original" target="_blank" rel="noopener noreferrer">{"打开原图" if zh else "Open original"} ↗</a>
+            <button class="shot-close" type="button" aria-label="{'关闭' if zh else 'Close'}" autofocus>×</button></header>
+          <div class="shot-frame"><div class="shot-canvas"></div>{feedback}</div>
+        </dialog>
       </main>"""

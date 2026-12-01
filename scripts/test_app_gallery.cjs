@@ -3,6 +3,54 @@ const {chromium} = require("playwright");
 const catalog = require("../content/app-gallery.json");
 const base = new URL(process.env.SITE_PREVIEW || "http://127.0.0.1:4173/");
 
+async function checkScreenshots(page, lang) {
+  const work = page.locator("#menu-bar"), frame = work.locator(".shot-frame");
+  const options = work.locator(".exhibit-switch a");
+  const first = options.nth(0), second = options.nth(1);
+  const svg = {contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40"/></svg>'};
+  const failed = lang === "zh" ? "截图未能加载" : "Screenshot could not load";
+  const loading = lang === "zh" ? "正在加载截图…" : "Loading screenshot…";
+  const state = (locator, value) => locator.locator('xpath=self::*[@data-state="' + value + '"]').waitFor();
+  const pause = async url => {
+    let resolve;
+    const requested = new Promise(r => { resolve = r; });
+    await page.route(url, route => { resolve(route); }, {times: 1});
+    return requested;
+  };
+  const before = await frame.boundingBox();
+  const slowPreview = pause(await second.getAttribute("data-src"));
+  await second.click();
+  const slow = await slowPreview;
+  assert.equal(await frame.getByRole("status").innerText(), loading);
+  assert.equal((await frame.boundingBox()).height, before.height);
+  await page.route(await first.getAttribute("data-src"), r => r.fulfill(svg), {times: 1});
+  await first.click();
+  await state(frame, "ready");
+  await slow.abort();
+  assert.equal(await first.getAttribute("aria-current"), "true");
+  assert.equal(await frame.getAttribute("data-state"), "ready");
+
+  const screen = frame.locator(".exhibit-screen"), url = await screen.getAttribute("href");
+  const slowFull = pause(url);
+  await screen.focus();
+  await page.keyboard.press("Enter");
+  const full = await slowFull;
+  const dialog = page.getByRole("dialog"), overlay = dialog.locator(".shot-frame");
+  await dialog.waitFor();
+  assert.equal(await overlay.getByRole("status").innerText(), loading);
+  assert.equal(await dialog.locator(".shot-original").getAttribute("href"), url);
+  await full.abort();
+  await state(overlay, "failed");
+  assert.equal(await overlay.getByRole("status").innerText(), failed);
+  await page.route(url, r => r.fulfill(svg), {times: 1});
+  await overlay.getByRole("button").click();
+  await state(overlay, "ready");
+  assert.equal(await overlay.getByRole("status").innerText(), "");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({state: "hidden"});
+  assert.equal(await screen.evaluate(el => el === document.activeElement), true);
+}
+
 async function check(browser, lang, width, js) {
   const mobile = width < 700;
   const context = await browser.newContext({viewport: {width, height: 850}, javaScriptEnabled: js,
@@ -14,6 +62,10 @@ async function check(browser, lang, width, js) {
     page.on("pageerror", error => errors.push(error.message));
     await page.route("**/*", route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
     await page.goto(new URL(lang + "/pages/", base).href);
+    const cards = page.locator(".page-card");
+    assert.ok(await cards.count() > 0);
+    assert.equal(await cards.locator(".page-print svg").count(), await cards.count());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.locator('a.page-card[href*="/apps/"]').click();
     const posters = page.locator(".exhibit-poster"), works = page.locator(".exhibit-work");
     assert.equal(await works.count(), catalog.length);
@@ -55,6 +107,7 @@ async function check(browser, lang, width, js) {
         assert.equal(await work.locator(".exhibit-screen").getAttribute("href"), cdn + (shot.original || shot.src));
       }
     }
+    if (js) await checkScreenshots(page, lang);
     await posters.last().focus();
     await page.keyboard.press("Enter");
     const last = "#" + catalog.at(-1).key;
@@ -63,6 +116,11 @@ async function check(browser, lang, width, js) {
       await page.locator(".nav-lang").click();
       await page.waitForURL(u => !u.pathname.startsWith("/" + lang + "/") && u.hash === last);
     }
+    await page.goto(new URL(lang + "/", base).href);
+    const links = page.locator(".page-strip .page-link");
+    assert.ok(await links.count() > 0);
+    assert.equal(await links.locator(".page-print svg").count(), await links.count());
+    assert.equal(await links.locator('img').count(), 0);
     assert.deepEqual(errors, []);
     console.log("App gallery:", lang, width, js ? "interactive" : "no JavaScript", "OK");
   } finally { await context.close(); }
