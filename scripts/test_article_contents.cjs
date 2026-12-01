@@ -131,7 +131,8 @@ async function check(browser, lang, width, colorScheme) {
   const browser = await chromium.launch({executablePath: process.env.CHROME_PATH || undefined});
   try {
     for (const [w,h,d,t,size,adjust] of [[951,669,3,true,"16px","100%"],[669,951,3,true,"16.8px","auto"],
-      [1024,768,2,true,"16.8px","auto"],[951,669,1,false,"16.8px","auto"],[932,430,3,true,"16.8px","auto"]]) {
+      [951,543,3,true,"16px","100%"],[1024,768,2,true,"16.8px","auto"],[951,669,1,false,"16.8px","auto"],
+      [956,440,3,true,"16.8px","auto"],[932,430,3,true,"16.8px","auto"]]) {
       const p = await browser.newPage({viewport:{width:w,height:h}, screen:{width:w,height:h},
         deviceScaleFactor:d, isMobile:t, hasTouch:t, javaScriptEnabled:false});
       await p.route("**/*",r => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
