@@ -1,4 +1,4 @@
-import {ordinaryClick, imagePoint, imageViewer} from "./image-viewer.js?v=2";
+import {ordinaryClick, imageViewer} from "./image-viewer.js?v=3";
 
 const content = document.querySelector("[data-post-reader] .article-content");
 const dialog = document.querySelector(".shot-dialog");
@@ -41,20 +41,19 @@ if (content && typeof dialog?.showModal === "function") {
       (img.alt ? ": " + img.alt : ""));
     standalone.add(img);
   }
-  function open(event, trigger, img, pointer) {
+  function open(event, trigger, img) {
     event.preventDefault();
     const caption = img.alt.trim() || img.closest("figure")?.querySelector("figcaption")?.textContent.trim();
     const url = trigger === img ? (img.currentSrc || img.src) : trigger.href;
-    openImage(trigger, caption || (document.documentElement.lang === "en" ? "Image" : "图片"), url,
-      pointer ? imagePoint(img, event) : null);
+    openImage(trigger, caption || (document.documentElement.lang === "en" ? "Image" : "图片"), url);
   }
   content.addEventListener("click", event => {
     if (event.defaultPrevented || !ordinaryClick(event)) return;
     const trigger = standalone.has(event.target) ? event.target : event.target.closest("a");
     const img = standalone.has(trigger) ? trigger : originals.get(trigger);
-    if (img) open(event, trigger, img, event.detail > 0);
+    if (img) open(event, trigger, img);
   });
   content.addEventListener("keydown", event => {
-    if (!event.repeat && ["Enter"," "].includes(event.key) && standalone.has(event.target)) open(event, event.target, event.target, false);
+    if (!event.repeat && ["Enter"," "].includes(event.key) && standalone.has(event.target)) open(event, event.target, event.target);
   });
 }

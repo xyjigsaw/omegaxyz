@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261203-reader-search-cards"
+ASSET_VERSION = "20261203-fit-preview-terms"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
     ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "webhistory")),
@@ -935,26 +935,21 @@ def term_pill(term, lang, kind, href=""):
     label = term_label(term, lang)
     text = esc(label)
     cls = f"pill term-pill term-{kind}"
-    kind_label = "分类" if kind == "category" and lang == "zh" else "标签" if kind == "tag" and lang == "zh" else "CAT" if kind == "category" else "TAG"
     if href:
-        return f'<a class="{cls}" data-label="{esc(kind_label)}" href="{href}"><span>{text}</span></a>'
-    return f'<span class="{cls}" data-label="{esc(kind_label)}"><span>{text}</span></span>'
+        return f'<a class="{cls}" href="{href}"><span>{text}</span></a>'
+    return f'<span class="{cls}"><span>{text}</span></span>'
 
 
-def render_term_pills(entry, lang, current, limit_categories=3, limit_tags=5, grouped=False):
+def render_term_pills(entry, lang, current, limit_categories=3, limit_tags=5):
     pills = []
     for kind, key, limit in (("category", "categories", limit_categories), ("tag", "tags", limit_tags)):
         links = []
         for term in entry[key][:limit]:
             href = rel_url(current, path_to_file(term_path(kind, term["slug"], lang))) if current else ""
             links.append(term_pill(term, lang, kind, href))
-        if grouped and links:
+        if links:
             pills.append(f'<div><dt>{esc(I18N[lang][key])}</dt><dd>{"".join(links)}</dd></div>')
-        else:
-            pills.extend(links)
-    if grouped:
-        return f'<dl class="terms post-terms">{"".join(pills)}</dl>' if pills else ""
-    return "".join(pills)
+    return f'<dl class="terms post-terms">{"".join(pills)}</dl>' if pills else ""
 
 
 def normalize_legacy_path(value):
@@ -1657,7 +1652,7 @@ def render_latest_row(entry, lang, current_file, eager=False):
         <h3><a href="{href}">{esc(entry[f'title_{lang}'])}</a></h3>
         <div class="meta meta-row">{entry_meta_html(entry, lang)}</div>
         <p>{esc(short_text(entry[f'excerpt_{lang}'], 160))}</p>
-        <div class="terms">{pills}</div>
+        {pills}
       </div>
     </article>
     """
@@ -1956,9 +1951,9 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
             sections.extend(refs)
     excerpt = entry[f"excerpt_{lang}"]
     if entry["type"] == "post":
-        term_links = render_term_pills(entry, lang, current, None, None, grouped=True)
+        term_links = render_term_pills(entry, lang, current, None, None)
     else:
-        term_links = f'<div class="terms">{render_term_pills(entry, lang, current, 8, 12)}</div>'
+        term_links = render_term_pills(entry, lang, current, 8, 12)
     meta_html = entry_meta_html(entry, lang, include_author=entry.get("type") == "post")
     related = render_related_posts(entry, site, lang, current)
     markdown_kind = entry["type"] if syndication.editorial(entry) else ""
@@ -2472,7 +2467,7 @@ def render_archive_item(entry, lang, current, interactive=False):
       <div class="archive-item-meta meta-row">{entry_meta_html(entry, lang)}</div>
       <div>
         <h2><a href="{href}">{esc(entry[f'title_{lang}'])}</a></h2>{summary_html}
-        <div class="terms">{pills}</div>
+        {pills}
       </div>
     </article>
     """
@@ -2541,7 +2536,6 @@ def render_terms(site, lang):
             entries = sort_post_stream(entries)
             href = rel_url(current, path_to_file(term_path(kind, slug, lang)))
             display_label = term_label(representatives[slug], lang)
-            kind_label = "分类" if kind == "category" and lang == "zh" else "标签" if kind == "tag" and lang == "zh" else "CAT" if kind == "category" else "TAG"
             count = sum(e["type"] == "post" for e in entries)
             peak = ""
             if kind == "category" and count:
@@ -2553,7 +2547,7 @@ def render_terms(site, lang):
                 peak = f' data-peak="{esc(slug)}" data-count="{count}" data-years="{history}"'
             if peak:
                 peaks.append((count, display_label, href))
-            chips.append(f'<a class="pill term-pill term-{kind}"{peak} data-label="{esc(kind_label)}" href="{href}"><span>{esc(display_label)}</span><strong>{len(entries)}</strong></a>')
+            chips.append(f'<a class="pill term-pill term-{kind}"{peak} href="{href}"><span>{esc(display_label)}</span><strong>{len(entries)}</strong></a>')
             term_current = path_to_file(term_path(kind, slug, lang))
             if kind == "category":
                 tag_counts = {}

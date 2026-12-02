@@ -221,6 +221,31 @@ class Publishing(unittest.TestCase):
             self.assertIsNotNone(doc.select_one("dialog .shot-zoom"))
             self.assertIsNotNone(doc.select_one('script[src*="article-images.js"]'))
 
+    def test_terms_grouped_and_catalog_products_discoverable(self):
+        self.draft("note.md", "---\ntitle: Note\ndate: 2027-01-01\ncategories: tech, web\ntags: alpha, beta\n---\nBody")
+        product = ("new-work", "New Work", "https://example.org/", "https://example.org/icon.svg", None, "示例", "Example")
+        with patch("app_gallery.RESEARCH_PRODUCTS", (product,)):
+            site.main()
+        for lang in ("zh", "en"):
+            def read(route):
+                return BeautifulSoup((self.out/lang/route/"index.html").read_text(), "html.parser")
+            home = read("")
+            for route, selector in (("", ".latest-row"), ("archive", ".archive-item"),
+                                    ("tag/alpha", ".archive-item"), ("category/tech", ".archive-item"),
+                                    ("2027/01/01/note", ".article")):
+                item = (read(route) if route else home).select_one(selector)
+                self.assertEqual([t.get_text() for t in item.select(".post-terms dt")],
+                                 ["分类", "标签"] if lang == "zh" else ["Categories", "Tags"])
+                self.assertEqual(len(item.select(".term-pill")), 4)
+                self.assertFalse(item.select("[data-label]"))
+            for route in ("categories", "tags"):
+                directory = read(route)
+                self.assertFalse(directory.select(".term-cloud [data-label]"))
+                self.assertEqual(directory.select_one('.tag-cloud a strong').text, "1")
+            self.assertIsNotNone(home.select_one('[data-work="new-work"]'))
+            for doc in (home, read("search")):
+                self.assertIsNotNone(doc.select_one('template[data-product-name="New Work"]'))
+
     def test_directory_captions_follow_build_inputs(self):
         self.draft("first.md", "---\ntitle: First\ndate: 2024-01-01\n---\nBody")
         routes = ("article-graph", "archive", "webhistory", "friends", "comment")

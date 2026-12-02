@@ -113,7 +113,7 @@ def shot_dialog(lang, article=False):
     original = "打开原图" if zh else "Open original"
     original_content = original + " ↗"
     if article:
-        label = "按原始尺寸查看" if zh else "View at actual size"
+        label = "放大图片" if zh else "Zoom image"
         zoom = (f'<button type="button" class="shot-zoom" aria-pressed="false" aria-label="{label}" title="{label}">'
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" '
                 'aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6m-14-11h6"/>'

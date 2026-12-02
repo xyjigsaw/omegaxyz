@@ -125,20 +125,28 @@ async function exercise(browser, lang) {
     const kinds = ["post","page","category","tag"];
     const expected = kinds.map(kind => index.filter(r => r.kind === kind &&
       [r.title,r.excerpt,r.tags,r.alternate,r.slug].some(s => s && s.toLowerCase().includes("python"))).length);
-    const totals = [expected.reduce((a,b) => a+b, 0), ...expected, 0].map(String);
+    const productHits = await p.locator("template[data-product-name]").evaluateAll(ts =>
+      ts.filter(t => t.dataset.productName.toLowerCase().replace(/[\s-]+/g,"").includes("python")).length);
+    const totals = [expected.reduce((a,b) => a+b, productHits), ...expected, productHits].map(String);
     const searchLinks = p.locator("[data-search-results] a");
+    const columns = new Set();
     for (const [i, k] of kinds.entries()) {
       await type(k).click();
       assert.deepEqual(await hitCounts(), totals);
       assert.equal(await searchLinks.count(), Math.min(expected[i],12));
       const label = (en ? ["Post","Page","Category","Tag"] : ["文章","页面","分类","标签"])[i];
       assert.ok((await searchLinks.locator(".search-kind").allTextContents()).every(t => t === label));
+      for (const pair of await searchLinks.evaluateAll(as => as.map(a => {
+        const x = a.getBoundingClientRect().left;
+        return [".search-kind","strong"].map(sel => Math.round(a.querySelector(sel).getBoundingClientRect().left - x)).join(":");
+      }))) columns.add(pair);
       if (expected[i] > 12) {
         await p.locator(".search-more").click();
         assert.equal(await searchLinks.count(), Math.min(expected[i],24));
         assert.deepEqual(await hitCounts(), totals);
       }
     }
+    assert.equal(columns.size,1,"Different types must share the same badge and title insets");
     await type("page").click();
     const historyLength = await p.evaluate(() => history.length);
     await box.fill("MATLAB");

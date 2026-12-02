@@ -13,6 +13,8 @@ async function check(browser, lang, width) {
     await p.route("**/*", async r => {
       const u = new URL(r.request().url());
       if (u.href === fullImage) return ++originals === 1 ? r.abort() : r.fulfill(svg);
+      if (u.pathname.endsWith("/idevtools-iphone-console.webp"))
+        return r.fulfill({...svg,body:svg.body.replace('width="1800" height="900"', 'width="480" height="1200"')});
       if (u.origin !== base.origin) return r.request().resourceType() === "image" ? r.fulfill(svg) : r.abort();
       if (!u.pathname.endsWith(article)) return r.continue();
       const res = await r.fetch();
@@ -24,50 +26,55 @@ async function check(browser, lang, width) {
     });
     await go("search/?q=IdeaLens");
     const shortcut=p.locator(".product-shortcut"), input=p.locator(".search-box input");
-    await shortcut.waitFor();
+    const catalog=await p.locator("template[data-product-name]").evaluateAll(ts=>ts.map(t=>t.dataset.productName));
+    const normalize=name=>name.normalize("NFKC").toLowerCase().replace(/[\s-]+/g,"");
+    const hits=q=>catalog.filter(name=>normalize(name)===normalize(q) || (normalize(q).length>=2 && normalize(name).includes(normalize(q)))).length;
+    await shortcut.first().waitFor();
     const results=p.locator(".search-entry, .search-term"), counts=p.locator("[data-search-kind] [data-count]");
     const ordinary=await results.evaluateAll(as=>as.map(a=>a.getAttribute("href")));
     assert.ok(ordinary.includes("/"+lang+"/"+article));
     const before=await counts.allTextContents();
     assert.equal(Number(before[0]), before.slice(1).reduce((s,n)=>s+Number(n),0));
-    assert.equal(await p.locator('[data-search-kind="product"] [data-count]').innerText(),"1");
-    assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/");
-    assert.equal(await shortcut.locator("a").last().getAttribute("href"),"/"+lang+"/"+article);
+    assert.equal(await p.locator('[data-search-kind="product"] [data-count]').innerText(),String(hits("IdeaLens")));
+    assert.equal(await shortcut.first().locator("a").first().getAttribute("href"),"https://idea.acemap.cn/");
+    assert.equal(await shortcut.first().locator("a").last().getAttribute("href"),"/"+lang+"/"+article);
+    assert.ok(await shortcut.first().locator(".product-actions a").evaluateAll(as=>as.every(a=>{
+      const s=getComputedStyle(a); return parseFloat(s.borderRadius)>=5 && parseFloat(s.paddingLeft)>=8 && parseFloat(s.paddingTop)>=4;
+    })));
     await p.locator('[data-search-kind="post"]').click();
     assert.equal(await shortcut.count(),0);
     assert.deepEqual(await counts.allTextContents(),before);
     await p.locator('[data-search-kind="product"]').click();
-    assert.equal(await shortcut.count(),1);
+    assert.equal(await shortcut.count(),Math.min(12,hits("IdeaLens")));
     assert.equal(await results.count(),0);
-    assert.match(await p.locator(".search-feedback").innerText(), /1 of 1|共 1 条/);
+    assert.ok((await p.locator(".search-feedback").innerText()).includes(String(hits("IdeaLens"))));
     await input.fill("de");
     const matchedProducts=await p.locator("template[data-product-name]").evaluateAll(ts=>
       ts.filter(t=>t.dataset.productName.toLowerCase().includes("de")).length);
     assert.ok(matchedProducts>1);
-    assert.equal(await shortcut.count(),matchedProducts);
+    assert.equal(await shortcut.count(),Math.min(12,matchedProducts));
     assert.equal(Number(await counts.last().innerText()),matchedProducts);
     const partialCounts=(await counts.allTextContents()).map(Number);
     assert.equal(partialCounts[0],partialCounts.slice(1).reduce((s,n)=>s+n,0));
     await input.fill("IdeaLens");
     await p.locator('[data-search-kind="all"]').click();
     assert.deepEqual(await results.evaluateAll(as=>as.map(a=>a.getAttribute("href"))),ordinary);
-    for (const [term, expected] of [["IOS",false],["deep",true],["DeepReport demo",false],["deep report",true],["lens",true],["dEvTo",true],["menu-b",true],
-                                    ["iDevTools",true],["Civ Globe",true],["Menu Bar",true],["acemap",true],["",false]]) {
+    for (const term of ["IOS","deep","DeepReport demo","deep report","lens","dEvTo","menu-b","iDevTools","Civ Globe","Menu Bar","acemap",""]) {
       await input.fill(term);
-      assert.equal(await shortcut.count(),Number(expected),term);
+      assert.equal(Number(await counts.last().innerText()),hits(term),term);
       if (term==="acemap") {
-        assert.equal(await shortcut.locator("a").count(),1);
-        assert.equal(await shortcut.locator("a").getAttribute("href"),"https://acemap.info/");
+        assert.equal(await shortcut.first().locator("a").count(),1);
+        assert.equal(await shortcut.first().locator("a").getAttribute("href"),"https://acemap.info/");
       }
       if (term==="deep report") assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/#/original-home");
       if (term==="Menu Bar") assert.ok((await shortcut.locator("a").first().getAttribute("href")).startsWith("https://apps.apple.com/"+(lang==="zh"?"cn":"us")+"/"));
     }
     await go("");
     await input.fill("IdeaLens");
-    await shortcut.waitFor();
+    await shortcut.first().waitFor();
     await input.press("Enter");
     await p.waitForURL(u=>u.pathname==="/"+lang+"/search/" && u.searchParams.get("q")==="IdeaLens");
-    await shortcut.waitFor();
+    await shortcut.first().waitFor();
     await go(article);
     const thumb=p.locator("#thumb");
     await p.locator('#thumb[aria-haspopup="dialog"]').waitFor();
@@ -102,12 +109,12 @@ async function check(browser, lang, width) {
     const shot=plain.first(), rect=await shot.boundingBox();
     await shot.click({position:{x:rect.width*.7,y:rect.height*.45}});
     await dialog.locator('[data-state="ready"]').waitFor();
-    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"true");
+    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"false");
     assert.ok(await dialog.locator(".shot-canvas").evaluate(el=>{
-      const {width:w,height:h}=el.querySelector("img").getBoundingClientRect();
-      const expected=(extent,visible,ratio)=>Math.max(0,Math.min(extent-visible,extent*ratio-visible/2));
-      return Math.abs(el.scrollLeft-expected(w,el.clientWidth,.7))<8 && Math.abs(el.scrollTop-expected(h,el.clientHeight,.45))<8;
-    }), "The tapped image detail must be visible, not the top-left corner");
+      const i=el.querySelector("img");
+      return Math.abs(el.clientHeight-el.clientWidth*i.naturalHeight/i.naturalWidth)<2 &&
+        el.scrollWidth===el.clientWidth && el.scrollHeight===el.clientHeight;
+    }), "First click fits the whole image and the frame follows its aspect ratio");
     await dialog.locator(".shot-close").click();
     await shot.focus();
     await shot.press("Enter");
@@ -119,6 +126,19 @@ async function check(browser, lang, width) {
       const r=el.querySelector("img").getBoundingClientRect();
       return Math.abs(r.left+r.width*.6-x)<8;
     },pointerX), "Zooming inside the viewer should preserve the point under the pointer");
+    await dialog.evaluate(d=>d.addEventListener("close",()=>{ d.dataset.testClosed="true"; },{once:true}));
+    await p.keyboard.press("Escape");
+    await p.locator(".shot-dialog[data-test-closed]").waitFor({state:"attached"});
+    await plain.last().evaluate(async i=>{ i.scrollIntoView({block:"center"}); await i.decode(); });
+    await plain.last().click();
+    await dialog.locator('[data-state="ready"]').waitFor();
+    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"false");
+    assert.ok(await dialog.evaluate(d=>{
+      const i=d.querySelector(".shot-canvas img"),frame=d.querySelector(".shot-frame").getBoundingClientRect();
+      const bar=d.querySelector("header");
+      return i.naturalHeight>i.naturalWidth && Math.abs(frame.height-frame.width*i.naturalHeight/i.naturalWidth)<2 &&
+        bar.getBoundingClientRect().bottom<=frame.top+1 && getComputedStyle(bar).backdropFilter.includes("blur");
+    }),"A portrait's frame must hug the entire image without the glass toolbar covering it");
     await p.keyboard.press("Escape");
     console.log(lang, "product shortcuts, search totals, original-image fallback and zoom passed");
   } finally {await p.close();}

@@ -43,37 +43,55 @@ html:has(.shot-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .shot-dialog:has(.shot-zoom) .shot-canvas img, .article-content :is(a[aria-haspopup="dialog"] img,img[aria-haspopup="dialog"]) { cursor: zoom-in; }
 .article-content img[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shot-dialog:has(.shot-zoom) {
-  width: min(1160px, calc(100% - 28px)); overflow: hidden;
-  border-radius: 8px; background: var(--panel); box-shadow: 0 14px 60px rgb(0 0 0 / .25);
+  --fit-width: min(var(--native-width, 440px), 1160px, calc(100vw - 40px),
+    calc((100dvh - 96px) * var(--image-ratio, 1.7)));
+  width: max(212px, var(--fit-width)); max-width: calc(100vw - 24px);
+  align-items: center; overflow: visible; border: 0; background: transparent;
+  container-type: inline-size;
 }
 .shot-dialog:has(.shot-zoom)::backdrop { background: rgb(12 18 22 / .62); }
+.shot-dialog:has(.shot-zoom) header {
+  width: 100%; box-sizing: border-box; padding: 4px 8px 4px 14px; gap: 5px;
+  border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 8px 8px 0 0;
+  background: var(--panel); box-shadow: 0 -3px 20px rgb(0 0 0 / .1);
+}
+.shot-dialog:has(.shot-zoom) header strong { -webkit-line-clamp: 2; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .shot-dialog:has(.shot-zoom)::backdrop {
-    background: rgb(12 18 22 / .45); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    background: rgb(12 18 22 / .42); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   }
-  .shot-dialog:has(.shot-zoom) { background: color-mix(in srgb, var(--panel) 90%, transparent); }
+  .shot-dialog:has(.shot-zoom) header {
+    background: color-mix(in srgb, var(--panel) 68%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  }
 }
-.shot-dialog:has(.shot-zoom) header { padding: 5px 10px 5px 18px; gap: 6px; }
 .shot-dialog:has(.shot-zoom) .shot-original { display: inline-flex; justify-content: center; align-items: center; gap: 6px; padding-inline: 8px; }
-@media (max-width: 620px) {
+@container (max-width: 470px) {
   .shot-dialog:has(.shot-zoom) .shot-original { width: 44px; }
   .shot-dialog:has(.shot-zoom) .shot-original span { display: none; }
   .shot-dialog:has(.shot-zoom) header { gap: 2px; }
-  .shot-dialog:has(.shot-zoom) header strong { -webkit-line-clamp: 2; }
+}
+.shot-dialog:has(.shot-zoom) .shot-frame {
+  width: var(--fit-width); max-width: 100%; aspect-ratio: var(--image-ratio, 1.7);
+  overflow: hidden; border-radius: 0 0 6px 6px; outline: 1px solid var(--line-strong);
+  outline-offset: -1px; background: var(--panel); box-shadow: 0 12px 36px rgb(0 0 0 / .24);
+}
+.shot-dialog:has(.shot-zoom) .shot-frame[data-state="failed"] {
+  width: max(212px, var(--fit-width)); min-height: 70px;
 }
 .shot-dialog:has(.shot-zoom) .shot-canvas {
-  display: flex; overflow: auto; align-items: flex-start; justify-content: flex-start;
-  background: transparent; height: min(76dvh, calc(100dvh - 100px), 850px);
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  overflow: hidden; background: transparent; overscroll-behavior: contain;
 }
 .shot-dialog:has(.shot-zoom) .shot-canvas img {
-  flex: none; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%;
+  display: block; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; object-fit: contain;
 }
-.shot-dialog[data-actual-size]:has(.shot-zoom) .shot-canvas img { max-width: none; max-height: none; cursor: zoom-out; }
+.shot-dialog[data-actual-size]:has(.shot-zoom) .shot-canvas { overflow: auto; }
+.shot-dialog[data-actual-size]:has(.shot-zoom) .shot-canvas img { height: auto; cursor: zoom-out; }
 .shot-dialog:has(.shot-zoom) :is(.shot-close,.shot-zoom,.shot-original) { border-radius: 5px; }
 .shot-dialog:has(.shot-zoom) :is(.shot-close,.shot-zoom,.shot-original):hover { background: var(--fill); }
 @media (prefers-reduced-transparency: reduce) {
   .shot-dialog:has(.shot-zoom)::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(12 18 22 / .8); }
-  .shot-dialog:has(.shot-zoom) { background: var(--panel); }
+  .shot-dialog:has(.shot-zoom) header { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--panel); }
 }
-.shot-dialog[data-actual-size] .shot-canvas { display: block; overflow: auto; overscroll-behavior: contain; }
-.shot-dialog[data-actual-size] .shot-canvas img { display: block; width: auto; height: auto; max-width: none; margin: auto; cursor: zoom-out; }

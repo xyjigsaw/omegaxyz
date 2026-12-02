@@ -25,7 +25,8 @@ async function check(browser, lang) {
     const works = page.locator(".works-strip");
     assert.equal(await works.locator("h2").innerText(), lang === "zh" ? "产品" : "Products");
     const apps = require("../content/app-gallery.json");
-    assert.equal(await works.locator("img").count(), apps.length + 3);
+    const names=await page.locator(".home-search template[data-product-name]").evaluateAll(ts=>ts.map(t=>t.dataset.productName));
+    assert.deepEqual(await works.locator("[data-work] strong").allTextContents(),names);
     for (const {key} of apps) {
       const link = works.locator(`[data-work="${key}"]`);
       assert.equal(await link.getAttribute("href"), "/" + lang + "/apps/#" + key);

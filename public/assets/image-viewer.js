@@ -43,7 +43,7 @@ export function screenshot(frame, onReady) {
   return {show, clear() { canvas.replaceChildren(); state("idle"); }};
 }
 
-export function imagePoint(img, event) {
+function imagePoint(img, event) {
   const box = img.getBoundingClientRect();
   const clamp = n => Math.max(0, Math.min(1, n));
   return {x: clamp((event.clientX - box.left) / box.width), y: clamp((event.clientY - box.top) / box.height)};
@@ -52,21 +52,34 @@ export function imagePoint(img, event) {
 export function imageViewer(dialog) {
   const canvas = dialog.querySelector(".shot-canvas");
   const zoom = dialog.querySelector(".shot-zoom");
-  let trigger, openingPoint;
+  let trigger;
+  function sizeFrame(img) {
+    if (!zoom) return;
+    const w = img?.naturalWidth, h = img?.naturalHeight;
+    if (w && h) {
+      dialog.style.setProperty("--native-width", w + "px");
+      dialog.style.setProperty("--image-ratio", w / h);
+    } else {
+      dialog.style.removeProperty("--native-width");
+      dialog.style.removeProperty("--image-ratio");
+    }
+  }
   const setZoom = (on, point = {x:.5, y:.5}, cursor) => {
+    const img = canvas.querySelector("img");
+    if (on && img) {
+      const fit = img.getBoundingClientRect().width;
+      img.style.width = (img.naturalWidth > fit + 1 ? img.naturalWidth : fit * 2) + "px";
+    } else if (img) img.style.removeProperty("width");
     dialog.toggleAttribute("data-actual-size", on);
     zoom?.setAttribute("aria-pressed", String(on));
     if (!on) { canvas.scrollTo(0, 0); return; }
     const image = canvas.querySelector("img").getBoundingClientRect();
     const frame = canvas.getBoundingClientRect();
-    // Keep the same image pixel under the pointer; a thumbnail opens around that pixel.
+    // Keep the same image pixel under the pointer when switching from fit to detail.
     canvas.scrollLeft += image.left + point.x * image.width - (cursor?.clientX ?? frame.left + canvas.clientWidth / 2);
     canvas.scrollTop += image.top + point.y * image.height - (cursor?.clientY ?? frame.top + canvas.clientHeight / 2);
   };
-  const viewer = screenshot(dialog.querySelector(".shot-frame"), img => {
-    if (openingPoint && dialog.open && img.naturalWidth > img.getBoundingClientRect().width + 1) setZoom(true, openingPoint);
-    openingPoint = null;
-  });
+  const viewer = screenshot(dialog.querySelector(".shot-frame"), sizeFrame);
   if (zoom) {
     const toggle = (point, cursor) => { if (canvas.querySelector("img")?.naturalWidth) setZoom(!dialog.hasAttribute("data-actual-size"), point, cursor); };
     zoom.addEventListener("click", () => toggle());
@@ -80,15 +93,14 @@ export function imageViewer(dialog) {
   });
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
-    openingPoint = null;
     viewer.clear();
     setZoom(false);
     trigger?.focus({preventScroll: true});
   });
-  return (link, caption, url = link.href, point = null) => {
+  return (link, caption, url = link.href) => {
     trigger = link;
-    openingPoint = point;
     setZoom(false);
+    sizeFrame(link.matches("img") ? link : link.querySelector("img"));
     dialog.querySelector(".shot-original").href = url;
     dialog.querySelector("#shot-title").textContent = caption;
     dialog.showModal();
