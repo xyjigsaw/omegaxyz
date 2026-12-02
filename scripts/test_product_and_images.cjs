@@ -5,7 +5,7 @@ const article = "2026/12/01/idealens-from-connections-to-evidence/";
 const fullImage = 'https://cdn.omegaxyz.com/test/figure.png';
 const svg = {contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="900"><rect width="1800" height="900" fill="teal"/></svg>'};
 async function check(browser, lang, width) {
-  const p = await browser.newPage({viewport:{width,height:820}, locale:lang, reducedMotion:"reduce",
+  const p = await browser.newPage({viewport:{width,height:820}, hasTouch:width<600, locale:lang, reducedMotion:"reduce",
     colorScheme:lang === "en" ? "dark" : "light"});
   const go = path => p.goto(new URL(lang + "/" + path,base).href,{waitUntil:"domcontentloaded"});
   let originals = 0;
@@ -38,9 +38,14 @@ async function check(browser, lang, width) {
     assert.equal(await p.locator('[data-search-kind="product"] [data-count]').innerText(),String(hits("IdeaLens")));
     assert.equal(await shortcut.first().locator("a").first().getAttribute("href"),"https://idea.acemap.cn/");
     assert.equal(await shortcut.first().locator("a").last().getAttribute("href"),"/"+lang+"/"+article);
-    assert.ok(await shortcut.first().locator(".product-actions a").evaluateAll(as=>as.every(a=>{
-      const s=getComputedStyle(a); return parseFloat(s.borderRadius)>=5 && parseFloat(s.paddingLeft)>=8 && parseFloat(s.paddingTop)>=4;
-    })));
+    await shortcut.first().scrollIntoViewIfNeeded();
+    assert.ok(await shortcut.first().locator(".product-actions a").evaluateAll((as,touch)=>as.every(a=>{
+      const s=getComputedStyle(a), r=a.getBoundingClientRect();
+      const compact = r.height<=26 && parseFloat(s.fontSize)<=parseFloat(getComputedStyle(document.documentElement).fontSize)*.76 &&
+        parseFloat(s.borderRadius)>=5 && parseFloat(s.paddingLeft)>=8;
+      const cx=r.left+r.width/2, cy=r.top+r.height/2;
+      return compact && (!touch || [-21,21].every(d=>a.contains(document.elementFromPoint(cx,cy+d))));
+    }),width<600),"Product actions should look compact and retain a full touch target");
     await p.locator('[data-search-kind="post"]').click();
     assert.equal(await shortcut.count(),0);
     assert.deepEqual(await counts.allTextContents(),before);

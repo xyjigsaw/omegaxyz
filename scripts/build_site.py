@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261203-fit-preview-terms"
+ASSET_VERSION = "20261203-compact-product-actions"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
     ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "webhistory")),

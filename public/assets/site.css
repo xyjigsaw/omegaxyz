@@ -552,18 +552,25 @@ h1, h2, h3 { line-height: 1.18; letter-spacing: -0.01em; }
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .product-shortcut img { border-radius: 6px; }
-.product-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 7px; }
+.product-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 .search-results .product-actions a {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 34px; gap: 6px;
-  padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 6px;
-  background: var(--panel); color: var(--ink); font-size: .82rem; font-weight: 600;
-  line-height: 1.35; text-decoration: none;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 24px; gap: 4px;
+  padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: 5px;
+  background: var(--panel); color: var(--ink); font-size: .75rem; font-weight: 500;
+  line-height: 1.25; text-decoration: none;
 }
 .product-actions a:first-child { background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
 .search-results .product-actions a:is(:hover,:focus-visible) {
   border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 15%, var(--panel));
 }
-@media (pointer: coarse) { .search-results .product-actions a { min-height: 44px; } }
+@media (pointer: coarse) {
+  .product-actions { margin-top: 10px; row-gap: 20px; }
+  /* Keep a full tap target without enlarging the visible button. */
+  .product-actions a::after {
+    content: ""; position: absolute; inset-inline: 0; top: 50%;
+    height: max(100%, 44px); transform: translateY(-50%);
+  }
+}
 .search-types {
   display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 10px;
 }
