@@ -27,9 +27,12 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-acemap"
+ASSET_VERSION = "20261202-home-directory"
 ABOUT_URL = "https://cv.omegaxyz.com/"
-HOME_PAGE_ROUTES = ("friends", "webhistory", "makefriends", "comment", "article-graph", "archive", "apps", "privacy")
+HOME_PAGE_ROUTES = (
+    ("浏览本站", "Explore the Site", ("archive", "webhistory", "apps", "privacy")),
+    ("作者与交流", "Community", ("about", "comment", "friends", "makefriends")),
+)
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1558,6 +1561,71 @@ def render_page_link(title, route, href, external=False):
             f'<span class="page-link-go" aria-hidden="true">{"↗" if external else "→"}</span></a>')
 
 
+def article_graph_data(site):
+    if "_graph" not in site:
+        site["_graph"] = build_graph(site["entries"])
+    return site["_graph"]
+
+
+def home_graph_print(nodes):
+    # A bounded two-hop sample around the newest connected article. No client graph runtime.
+    root = next((i for i, node in enumerate(nodes) if node["near"]), None)
+    if root is None:
+        return ""
+    direct = nodes[root]["near"]
+    points = {root: (0, 0)}
+
+    def place(index, angle, radius):
+        points[index] = (round(radius * math.cos(angle), 1), round(radius * math.sin(angle), 1))
+
+    for i, index in enumerate(direct):
+        place(index, math.tau * i / len(direct) - 1.2, 39 + i % 2 * 9)
+    for i, index in enumerate(direct):
+        outer = [n for n in nodes[index]["near"] if n not in points][:3]
+        for j, n in enumerate(outer):
+            place(n, math.tau * i / len(direct) - 1.2 + (j - (len(outer) - 1) / 2) * .37, 73 + j % 2 * 9)
+    edges = sorted({tuple(sorted((a, b))) for a in points for b in nodes[a]["near"] if b in points})
+    lines = []
+    for a, b in edges:
+        (x, y), (u, v) = points[a], points[b]
+        lines.append(f'M{x} {y}L{u} {v}')
+    dots = "".join(f'<circle cx="{x}" cy="{y}" r="{3.8 if n == root else 2.4 if n in direct else 1.6}"/>'
+                   for n, (x, y) in points.items())
+    return (f'<svg class="directory-constellation" viewBox="-97 -90 194 180" aria-hidden="true" focusable="false">'
+            '<g class="map-guides"><circle r="42"/><circle r="78"/><path d="M-91 0H91M0 -87V87"/></g>'
+            f'<path class="map-threads" d="{"".join(lines)}"/><g class="map-nodes">{dots}</g></svg>')
+
+
+def render_home_directory(site, lang, current, by_route):
+    zh = lang == "zh"
+    short_titles = {"privacy": "本站隐私政策" if zh else "Site Privacy", "makefriends": "友链申请" if zh else "Link Exchange"}
+    groups = []
+    if "article-graph" in by_route:
+        graph = by_route["article-graph"]
+        posts, _, nodes = article_graph_data(site)
+        years = "–".join(dict.fromkeys(p["date"][:4] for p in (posts[-1], posts[0]))) if posts else ""
+        count = f'{len(posts)} 篇文章' if zh else f'{len(posts)} {"article" if len(posts) == 1 else "articles"}'
+        groups.append(f'<a class="page-link directory-feature" href="{rel_url(current, path_to_file(entry_path(graph, lang)))}">'
+                      f'{home_graph_print(nodes)}<small>{esc(years)}</small><strong>{esc(graph[f"title_{lang}"])}</strong>'
+                      f'<span class="directory-population">{esc(count)}</span><span class="page-link-go" aria-hidden="true">→</span></a>')
+    for group_zh, group_en, routes in HOME_PAGE_ROUTES:
+        items = []
+        for route in routes:
+            if route == "about":
+                items.append(render_page_link("关于我" if zh else "About Me", route, ABOUT_URL, external=True))
+            elif route in by_route:
+                page = by_route[route]
+                title = short_titles.get(route, page[f"title_{lang}"])
+                items.append(render_page_link(title, route, rel_url(current, path_to_file(entry_path(page, lang)))))
+        if items:
+            groups.append(f'<section class="home-directory-group"><h3>{esc(group_zh if zh else group_en)}'
+                          f'<small>{len(items):02}</small></h3><ul>{"".join("<li>" + link + "</li>" for link in items)}</ul></section>')
+    return (f'<section class="band home-directory" aria-labelledby="home-pages"><div class="section-head">'
+            f'<h2 id="home-pages">{esc(I18N[lang]["pages"])}</h2><a class="directory-all" href="/{lang}/pages/">'
+            f'{esc(I18N[lang]["all_pages"])} <span aria-hidden="true">→</span></a></div>'
+            f'<div class="page-strip">{"".join(groups)}</div></section>')
+
+
 def render_page_card(entry, lang, current_file, lead=False):
     href = rel_url(current_file, path_to_file(entry_path(entry, lang)))
     summaries = {
@@ -1634,12 +1702,6 @@ def render_home(site, lang, current=None):
     home_data_url = rel_url(current, home_data_file)
     latest_rows = "".join(render_latest_row(e, lang, current, eager=i == 0) for i, e in enumerate(posts[:9]))
     by_route = {p["url"].strip("/"): p for p in pages}
-    ordered_pages = (by_route[route] for route in HOME_PAGE_ROUTES if route in by_route)
-    about_label = "关于我" if lang == "zh" else "About Me"
-    home_labels = {"privacy": "本站隐私政策" if lang == "zh" else "Site Privacy Policy"}
-    page_links = "".join(render_page_link(home_labels.get(e["slug"], e[f"title_{lang}"]), e["slug"], rel_url(current, path_to_file(entry_path(e, lang))))
-                         for e in ordered_pages)
-    page_links += render_page_link(about_label, "about", ABOUT_URL, external=True)
     term_counts = {}
     for entry in posts:
         for term in entry["categories"]:
@@ -1711,10 +1773,7 @@ def render_home(site, lang, current=None):
         </div>
         <div class="latest-list" data-home-list>{latest_rows}</div>
       </section>
-      <section class="band">
-        <div class="section-head"><div><h2>{esc(t['pages'])}</h2></div></div>
-        <div class="page-strip">{page_links}</div>
-      </section>
+      {render_home_directory(site, lang, current, by_route)}
       {gallery_strip(lang, include_apps="apps" in by_route)}
     </main>
     """
@@ -1855,9 +1914,7 @@ def render_related_posts(entry, site, lang, current):
 
 def render_article_graph(entry, lang, site):
     zh = lang == "zh"
-    if "_graph" not in site:
-        site["_graph"] = build_graph(site["entries"])
-    posts, terms, nodes = site["_graph"]
+    posts, terms, nodes = article_graph_data(site)
     current = path_to_file(entry_path(entry, lang))
     data = {
         "terms": [{"name": term_label(t, lang), "slug": t["slug"], "cat": kind == "categories", "count": count}

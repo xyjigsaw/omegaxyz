@@ -145,10 +145,21 @@ async function check(browser, lang, width, js) {
     }
     await page.goto(new URL(lang + "/", base).href);
     const links = page.locator(".page-strip .page-link");
-    await checkCardBackdrops(links);
+    await checkCardBackdrops(page.locator(".home-directory-group .page-link"));
+    const feature = page.locator(".page-strip .directory-feature");
+    assert.ok(await feature.locator(".map-nodes circle").count() > 1);
+    assert.equal(parseInt(await feature.locator(".directory-population").textContent(), 10), index.filter(r => r.kind === "post").length);
+    assert.equal(await page.locator(".directory-all").getAttribute("href"), "/" + lang + "/pages/");
+    for (const section of await page.locator(".home-directory-group").all()) {
+      assert.equal(Number(await section.locator("h3 small").textContent()), await section.locator("li a").count());
+    }
     assert.deepEqual(await links.evaluateAll(as => as.map(a =>
       a.hostname === location.hostname ? a.pathname.split("/")[2] : a.hostname)),
-      ["friends","webhistory","makefriends","comment","article-graph","archive","apps","privacy","cv.omegaxyz.com"]);
+      ["article-graph","archive","webhistory","apps","privacy","cv.omegaxyz.com","comment","friends","makefriends"]);
+    assert.ok(await links.evaluateAll(as => as.every(a => {
+      const r = a.getBoundingClientRect(), t = a.querySelector("strong").getBoundingClientRect();
+      return r.height >= 44 && r.left >= 0 && r.right <= innerWidth && t.right <= r.right && t.bottom <= r.bottom;
+    })));
     assert.ok(await page.locator(".works-list a").evaluateAll(as => as.every(a => {
       const r = a.getBoundingClientRect();
       return r.left >= 0 && r.right <= innerWidth && a.querySelector("small").scrollWidth <= a.querySelector("small").clientWidth;
