@@ -7,10 +7,10 @@ from pathlib import Path
 CDN = "https://cdn.omegaxyz.com/"
 CATALOG = Path(__file__).resolve().parents[1] / "content/app-gallery.json"
 RESEARCH_PRODUCTS = (
-    ("idealens", "IdeaLens", "https://idea.acemap.cn/",
+    ("idealens", "IdeaLens", "https://idea.acemap.cn/", "2026/12/01/idealens-from-connections-to-evidence/",
      "浏览论文图谱，对比研究方法",
      "Map papers and compare methods"),
-    ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home",
+    ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home", "2026/05/29/deepreport-ai-assisted-idea-generation/",
      "旧版归档：从概念关联找选题",
      "Legacy archive: Find ideas in concept links"),
 )
@@ -41,32 +41,85 @@ def print_art(key):
     return f'<svg class="exhibit-print" aria-hidden="true" viewBox="0 0 320 220" preserveAspectRatio="xMidYMid slice">{lines}</svg>'
 
 
+def app_store_url(app, lang):
+    return f"https://apps.apple.com/{'cn' if lang == 'zh' else 'us'}/app/{app['store']}"
+
+
+def products(lang, include_apps):
+    if include_apps:
+        for app in json.loads(CATALOG.read_text(encoding="utf-8")):
+            key = app["key"]
+            yield dict(key=key, name=app["name"], home=f"/{lang}/apps/#{key}", direct=app_store_url(app, lang),
+                       icon=CDN + f"2026/12/app-gallery/{key}-icon.webp", platform="iOS",
+                       caption=app[lang][0], story=app["story"])
+    for key, name, url, story, zh, en in RESEARCH_PRODUCTS:
+        yield dict(key=key, name=name, home=url, direct=url, icon=f"https://idea.acemap.cn/{key}-favicon.svg",
+                   platform="Web", caption=zh if lang == "zh" else en, story=story)
+
+
+def product_shortcuts(site, lang):
+    routes = {e["url"].strip("/") for e in site["entries"]}
+    zh = lang == "zh"
+    templates = []
+    for p in products(lang, "apps" in routes):
+        story = ""
+        if p["story"].strip("/") in routes:
+            story = f'<a href="/{lang}/{escape(p["story"])}">{"阅读介绍" if zh else "Read introduction"}</a>'
+        action = ("打开旧版归档" if zh else "Open legacy archive") if p["key"] == "deepreport" else (
+            "App Store" if p["platform"] == "iOS" else ("打开产品" if zh else "Open product"))
+        templates.append(f'<template data-product-name="{escape(p["name"])}" lang="{lang}">'
+                         f'<section class="product-shortcut" aria-label="{"产品直达" if zh else "Product shortcut"}">'
+                         f'<img src="{escape(p["icon"])}" width="36" height="36" alt=""><div><strong>{escape(p["name"])}</strong>'
+                         f'<div class="product-actions"><a href="{escape(p["direct"])}" target="_blank" rel="noopener noreferrer">'
+                         f'{action} <b aria-hidden="true">↗</b></a>{story}</div></div></section></template>')
+    return "".join(templates)
+
+
 def gallery_strip(lang, include_apps=True):
     zh = lang == "zh"
-    def card(key, name, href, icon, platform, caption, external=False):
-        attrs = ' target="_blank" rel="noopener noreferrer"' if external else ""
-        return (f'<a data-work="{escape(key)}" href="{escape(href)}"{attrs}><img alt="" width="40" height="40" '
-                f'loading="lazy" decoding="async" src="{escape(icon)}"><span><strong>{escape(name)}</strong>'
-                f'<small>{platform} · {escape(caption)}</small></span>{print_art(key)}</a>')
-
-    apps = json.loads(CATALOG.read_text(encoding="utf-8")) if include_apps else []
-    links = [card(app["key"], app["name"], f'/{lang}/apps/#{app["key"]}',
-                  CDN + f'2026/12/app-gallery/{app["key"]}-icon.webp', "iOS", app[lang][0]) for app in apps]
-    links.extend(card(key, name, href, f"https://idea.acemap.cn/{key}-favicon.svg", "Web",
-                      label_zh if zh else label_en, external=True)
-                 for key, name, href, label_zh, label_en in RESEARCH_PRODUCTS)
+    links = []
+    for p in products(lang, include_apps):
+        attrs = ' target="_blank" rel="noopener noreferrer"' if p["platform"] == "Web" else ""
+        links.append(f'<a data-work="{escape(p["key"])}" href="{escape(p["home"])}"{attrs}><img alt="" width="40" height="40" '
+                     f'loading="lazy" decoding="async" src="{escape(p["icon"])}"><span><strong>{escape(p["name"])}</strong>'
+                     f'<small>{p["platform"]} · {escape(p["caption"])}</small></span>{print_art(p["key"])}</a>')
     gallery = (f'<a class="works-gallery" href="/{lang}/apps/">{"iOS 应用展墙" if zh else "iOS app gallery"} '
-               '<span aria-hidden="true">→</span></a>') if apps else ""
+               '<span aria-hidden="true">→</span></a>') if include_apps else ""
     return (f'<section class="band works-strip" aria-labelledby="home-apps"><div class="section-head">'
             f'<h2 id="home-apps">{"产品" if zh else "Products"}</h2>{gallery}</div>'
             f'<div class="works-list">{"".join(links)}</div></section>')
 
 
+def shot_feedback(lang, article=False):
+    zh = lang == "zh"
+    if article:
+        pending, failed = ("正在加载图片…", "图片未能加载") if zh else ("Loading image…", "Image could not load")
+    else:
+        pending, failed = ("正在加载截图…", "截图未能加载") if zh else ("Loading screenshot…", "Screenshot could not load")
+    return (f'<div class="shot-feedback"><span role="status" data-pending="{pending}" data-failed="{failed}"></span>'
+            f'<button type="button" class="shot-retry" hidden>{"重试" if zh else "Retry"}</button></div>')
+
+
+def shot_dialog(lang, article=False):
+    zh = lang == "zh"
+    zoom = ""
+    if article:
+        label = "按原始尺寸查看" if zh else "View at actual size"
+        zoom = (f'<button type="button" class="shot-zoom" aria-pressed="false" aria-label="{label}" title="{label}">'
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" '
+                'aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6m-14-11h6"/>'
+                '<path class="zoom-plus" d="M10 7v6"/></svg></button>')
+    return f"""<dialog class="shot-dialog" aria-labelledby="shot-title">
+          <header><strong id="shot-title"></strong>{zoom}
+            <a class="shot-original" target="_blank" rel="noopener noreferrer">{"打开原图" if zh else "Open original"} ↗</a>
+            <button class="shot-close" type="button" aria-label="{'关闭' if zh else 'Close'}" autofocus>×</button></header>
+          <div class="shot-frame"><div class="shot-canvas"></div>{shot_feedback(lang, article)}</div>
+        </dialog>"""
+
+
 def gallery_body(lang, title):
     zh = lang == "zh"
-    feedback = (f'<div class="shot-feedback"><span role="status" data-pending="{"正在加载截图…" if zh else "Loading screenshot…"}" '
-                f'data-failed="{"截图未能加载" if zh else "Screenshot could not load"}"></span>'
-                f'<button type="button" class="shot-retry" hidden>{"重试" if zh else "Retry"}</button></div>')
+    feedback = shot_feedback(lang)
     posters, details = [], []
     apps = json.loads(CATALOG.read_text(encoding="utf-8"))
     for i, app in enumerate(apps, 1):
@@ -100,7 +153,7 @@ def gallery_body(lang, title):
           </a>""")
         story = f"/{lang}/{app['story']}"
         privacy = f"/{lang}/{key}-privacy/"
-        store = f"https://apps.apple.com/{'cn' if zh else 'us'}/app/{app['store']}"
+        store = app_store_url(app, lang)
         details.append(f"""
           <section class="exhibit-work" data-work="{key}" id="{key}" tabindex="-1" aria-labelledby="name-{key}">
             <div class="exhibit-copy">
@@ -131,10 +184,5 @@ def gallery_body(lang, title):
         </header>
         <nav class="exhibit-wall" aria-label="{'展出应用' if zh else 'Exhibited apps'}">{''.join(posters)}</nav>
         <div class="exhibit-works">{''.join(details)}</div>
-        <dialog class="shot-dialog" aria-labelledby="shot-title">
-          <header><strong id="shot-title"></strong>
-            <a class="shot-original" target="_blank" rel="noopener noreferrer">{"打开原图" if zh else "Open original"} ↗</a>
-            <button class="shot-close" type="button" aria-label="{'关闭' if zh else 'Close'}" autofocus>×</button></header>
-          <div class="shot-frame"><div class="shot-canvas"></div>{feedback}</div>
-        </dialog>
+        {shot_dialog(lang)}
       </main>"""

@@ -1,0 +1,89 @@
+const assert = require("node:assert/strict");
+const {chromium} = require("playwright");
+const base = new URL(process.env.SITE_PREVIEW);
+const article = "2026/12/01/idealens-from-connections-to-evidence/";
+const fullImage = 'https://cdn.omegaxyz.com/test/figure.png';
+const svg = {contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="900"><rect width="1800" height="900" fill="teal"/></svg>'};
+async function check(browser, lang, width) {
+  const p = await browser.newPage({viewport:{width,height:820}, locale:lang, reducedMotion:"reduce",
+    colorScheme:lang === "en" ? "dark" : "light"});
+  const go = path => p.goto(new URL(lang + "/" + path,base).href,{waitUntil:"domcontentloaded"});
+  let originals = 0;
+  try {
+    await p.route("**/*", async r => {
+      const u = new URL(r.request().url());
+      if (u.href === fullImage) return ++originals === 1 ? r.abort() : r.fulfill(svg);
+      if (u.origin !== base.origin) return r.request().resourceType() === "image" ? r.fulfill(svg) : r.abort();
+      if (!u.pathname.endsWith(article)) return r.continue();
+      const res = await r.fetch();
+      const fixture = '<a id="thumb" href="'+fullImage+'"><img src="'+fullImage.replace(".png","-300x200.png")+'" alt="Diagram"></a>' +
+        '<a id="web-link" href="https://example.org/page"><img src="'+fullImage+'-preview.png"></a>' +
+        '<a id="download" download href="'+fullImage+'"><img src="'+fullImage.replace(".png","-300x200.png")+'"></a>' +
+        '<a id="different" href="https://example.org/other.png"><img src="'+fullImage+'-preview.png"></a>';
+      return r.fulfill({response:res,body:(await res.text()).replace(/(<div class="article-content"[^>]*>)/, "$1"+fixture)});
+    });
+    await go("search/?q=IdeaLens");
+    const shortcut=p.locator(".product-shortcut"), input=p.locator(".search-box input");
+    await shortcut.waitFor();
+    const results=p.locator(".search-entry, .search-term"), counts=p.locator("[data-search-kind] [data-count]");
+    const ordinary=await results.evaluateAll(as=>as.map(a=>a.getAttribute("href")));
+    assert.ok(ordinary.includes("/"+lang+"/"+article));
+    const before=await counts.allTextContents();
+    assert.equal(Number(before[0]), before.slice(1).reduce((s,n)=>s+Number(n),0));
+    assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/");
+    assert.equal(await shortcut.locator("a").last().getAttribute("href"),"/"+lang+"/"+article);
+    await p.locator('[data-search-kind="post"]').click();
+    assert.equal(await shortcut.count(),0);
+    assert.deepEqual(await counts.allTextContents(),before);
+    await p.locator('[data-search-kind="all"]').click();
+    assert.deepEqual(await results.evaluateAll(as=>as.map(a=>a.getAttribute("href"))),ordinary);
+    for (const [term, expected] of [["IOS",false],["deep",false],["DeepReport demo",false],["deep report",true],
+                                    ["iDevTools",true],["Civ Globe",true],["Menu Bar",true],["",false]]) {
+      await input.fill(term);
+      assert.equal(await shortcut.count(),Number(expected),term);
+      if (term==="deep report") assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/#/original-home");
+      if (term==="Menu Bar") assert.ok((await shortcut.locator("a").first().getAttribute("href")).startsWith("https://apps.apple.com/"+(lang==="zh"?"cn":"us")+"/"));
+    }
+    await go("");
+    await input.fill("IdeaLens");
+    await shortcut.waitFor();
+    await input.press("Enter");
+    await p.waitForURL(u=>u.pathname==="/"+lang+"/search/" && u.searchParams.get("q")==="IdeaLens");
+    await shortcut.waitFor();
+    await go(article);
+    const thumb=p.locator("#thumb");
+    await p.locator('#thumb[aria-haspopup="dialog"]').waitFor();
+    assert.equal(await p.locator('.article-content a[aria-haspopup="dialog"][href$="concept-graph.webp"]').count(),1);
+    assert.equal(await p.locator('#web-link[aria-haspopup], #download[aria-haspopup], #different[aria-haspopup]').count(),0);
+    assert.equal(originals,0,"full size must not be fetched before opening");
+    // A modified click must retain the native action; cancel it only in the test, after the reader handler.
+    assert.equal(await thumb.evaluate(el=>{
+      let intercepted;
+      document.addEventListener("click",e=>{intercepted=e.defaultPrevented;e.preventDefault();},{once:true});
+      el.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,ctrlKey:true}));return intercepted;
+    }),false);
+    await thumb.focus();
+    const top=await p.evaluate(()=>scrollY);
+    await p.keyboard.press("Enter");
+    const dialog=p.locator(".shot-dialog[open]");
+    await dialog.locator('[data-state="failed"]').waitFor();
+    assert.equal(await dialog.locator(".shot-original").getAttribute("href"),fullImage);
+    await dialog.locator(".shot-retry").click();
+    await dialog.locator('[data-state="ready"]').waitFor();
+    await dialog.locator(".shot-zoom").click();
+    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"true");
+    assert.ok(await dialog.locator(".shot-canvas").evaluate(el=>el.scrollWidth>el.clientWidth));
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({state:"hidden"});
+    assert.ok(await thumb.evaluate(el=>document.activeElement===el));
+    assert.ok(Math.abs(await p.evaluate(()=>scrollY)-top)<2);
+    await thumb.click();
+    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"false");
+    await dialog.locator(".shot-close").click();
+    console.log(lang, "product shortcuts, search totals, original-image fallback and zoom passed");
+  } finally {await p.close();}
+}
+(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+  try{await check(browser,"zh",390);await check(browser,"en",1180);}
+  finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

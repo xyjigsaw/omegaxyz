@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 from article_graph import build_graph
-from app_gallery import gallery_body, gallery_strip
+from app_gallery import gallery_body, gallery_strip, product_shortcuts, shot_dialog
 from article_sections import add_sections
 from archive_posts import archive_plan, is_post
 import syndication
@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-home-products"
+ASSET_VERSION = "20261202-product-search-images"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = ("friends", "webhistory", "makefriends", "comment", "article-graph", "archive", "apps", "privacy")
 SITE_START_DATE = "2017-04-18"
@@ -1451,7 +1451,7 @@ def reader_tools(lang):
             '<span role="status"></span></div>')
 
 
-def layout(current_file, lang, title, body, description="", alt_path="", article_assets=False, image="", feature="", markdown_kind=""):
+def layout(current_file, lang, title, body, description="", alt_path="", article_assets=False, image="", feature="", markdown_kind="", article_images=False):
     css = rel_url(current_file, OUT / "assets/site.css") + f"?v={ASSET_VERSION}"
     js = rel_url(current_file, OUT / "assets/site.js") + f"?v={ASSET_VERSION}"
     katex = "https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"
@@ -1468,6 +1468,10 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
     version = {"article-graph": "20261127-graph-day1", "article-contents": "20261202-single-outline"}.get(feature, ASSET_VERSION)
     feature_css = f'<link rel="stylesheet" href="/assets/{feature}.css?v={version}">' if feature else ""
     feature_js = f'<script type="module" src="/assets/{feature}.js?v={version}"></script>' if feature else ""
+    if article_images or feature == "app-gallery":
+        feature_css += f'<link rel="stylesheet" href="/assets/image-viewer.css?v={ASSET_VERSION}">'
+    if article_images:
+        feature_js += f'<script type="module" src="/assets/article-images.js?v={ASSET_VERSION}"></script>'
     reader_head = '<link rel="alternate" type="text/markdown" href="index.md">' if markdown_kind else ""
     reader_js = ""
     if markdown_kind == "post":
@@ -1676,6 +1680,7 @@ def render_home(site, lang, current=None):
           <h1 class="site-name-only">OmegaXYZ</h1>
           <button type="button" class="word-cycle" data-word-cycle aria-label="{'切换随机单词' if lang == 'zh' else 'Show another word'}"><span lang="en" data-word>Pondering</span><span class="word-dots" aria-hidden="true">…</span></button>
           <form class="search-box home-search" role="search" action="/{lang}/search/" method="get" data-search="{search_index}">
+            {product_shortcuts(site, lang)}
             <svg class="search-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16 16 5 5"/></svg>
             <input type="search" name="q" enterkeyhint="search" placeholder="{esc(t['search_placeholder'])}" aria-label="{esc(t['search'])}">
             <div class="search-results" data-search-results></div>
@@ -1947,6 +1952,7 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
     if is_privacy_page:
         page_class += " layout-solo privacy-page"
     split_discussion = bool(related and discussion and not is_privacy_page)
+    article_images = entry["type"] == "post" and re.search(r"<img\b", content, re.I) and re.search(r"<a\b", content, re.I)
     if split_discussion:
         page_class += " post-with-discussion"
     sidebar_html = ""
@@ -1971,9 +1977,10 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
       {f'<div class="post-discussion">{discussion}</div>' if split_discussion else ""}
     </main>
     <script type="application/ld+json">{ld_json}</script>
+    {shot_dialog(lang, article=True) if article_images else ""}
     """
     return layout(current, lang, title, body, excerpt, entry_path(entry, other), article_assets=True, image=og_image,
-                  feature="article-contents" if entry.get("type") == "post" else "", markdown_kind=markdown_kind)
+                  feature="article-contents" if entry.get("type") == "post" else "", markdown_kind=markdown_kind, article_images=article_images)
 
 
 def render_comment_entry(entry, lang):
@@ -2669,6 +2676,7 @@ def render_search(site, lang):
     <main class="wrap band search-page">
       <div class="section-head"><h1>{esc(I18N[lang]['search'])}</h1></div>
       <form class="search-box" role="search" action="/{lang}/search/" method="get" data-search="{rel_url(current, index_file)}" data-search-page>
+        {product_shortcuts(site, lang)}
         <input type="search" name="q" enterkeyhint="search" placeholder="{esc(I18N[lang]['search'])}" aria-label="{esc(I18N[lang]['search'])}">
         <div class="search-types" role="group" aria-label="{'结果类型' if lang == 'zh' else 'Result type'}">{filters}</div>
         <div class="search-results" data-search-results></div>
@@ -2812,6 +2820,7 @@ def render_404(site):
         <noscript><a href="/en/">English home</a></noscript>
       </div>
       <form class="search-box notfound-search" role="search" action="/zh/search/" data-en-action="/en/search/" method="get" data-search="/zh/search-index.json" data-search-en="/en/search-index.json">
+        {product_shortcuts(site, "zh")}{product_shortcuts(site, "en")}
         <input type="search" name="q" enterkeyhint="search" placeholder="{esc(I18N['zh']['search_placeholder'])}" aria-label="搜索">
         <div class="search-results" data-search-results></div>
       </form>

@@ -577,6 +577,9 @@
     const recent = document.querySelector("[data-search-recent]");
     const en = root.lang === "en";
     const filters = [...search.querySelectorAll("[data-search-kind]")];
+    const productKey = value => value.normalize("NFKC").toLowerCase().replace(/[\s-]+/g, "");
+    const shortcuts = new Map([...search.querySelectorAll("template[data-product-name]")]
+      .filter(t => t.lang === root.lang).map(t => [productKey(t.dataset.productName), t]));
     const labels = en ? { post: "Post", page: "Page", category: "Category", tag: "Tag" }
       : { post: "文章", page: "页面", category: "分类", tag: "标签" };
     const indexPath = (en && search.dataset.searchEn) || search.dataset.search;
@@ -705,6 +708,9 @@
       matches = kind === "all" ? ranked : ranked.filter((item) => item.kind === kind);
       shown = 0;
       results.replaceChildren(status);
+      // Shortcuts are navigation, not indexed hits: keep ranking, counts and pagination independent.
+      const shortcut = kind === "all" && shortcuts.get(productKey(input.value));
+      if (shortcut) results.prepend(shortcut.content.cloneNode(true));
       appendMatches(false);
     };
     const updateCounts = (known) => {
