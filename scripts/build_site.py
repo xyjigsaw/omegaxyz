@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-legacy-routes"
+ASSET_VERSION = "20261202-reader-details"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -917,14 +917,19 @@ def term_pill(term, lang, kind, href=""):
     return f'<span class="{cls}" data-label="{esc(kind_label)}"><span>{text}</span></span>'
 
 
-def render_term_pills(entry, lang, current, limit_categories=3, limit_tags=5):
+def render_term_pills(entry, lang, current, limit_categories=3, limit_tags=5, grouped=False):
     pills = []
-    for category in entry["categories"][:limit_categories]:
-        href = rel_url(current, path_to_file(term_path("category", category["slug"], lang))) if current else ""
-        pills.append(term_pill(category, lang, "category", href))
-    for tag in entry["tags"][:limit_tags]:
-        href = rel_url(current, path_to_file(term_path("tag", tag["slug"], lang))) if current else ""
-        pills.append(term_pill(tag, lang, "tag", href))
+    for kind, key, limit in (("category", "categories", limit_categories), ("tag", "tags", limit_tags)):
+        links = []
+        for term in entry[key][:limit]:
+            href = rel_url(current, path_to_file(term_path(kind, term["slug"], lang))) if current else ""
+            links.append(term_pill(term, lang, kind, href))
+        if grouped and links:
+            pills.append(f'<div><dt>{esc(I18N[lang][key])}</dt><dd>{"".join(links)}</dd></div>')
+        else:
+            pills.extend(links)
+    if grouped:
+        return f'<dl class="terms post-terms">{"".join(pills)}</dl>' if pills else ""
     return "".join(pills)
 
 
@@ -1361,11 +1366,14 @@ def footer(current_file, lang):
           <span>OmegaXYZ</span>
         </a>
         <div class="footer-decl">
-          <p>{esc(t["footer_license"])} <span class="footer-sep">|</span> {runtime}</p>
-          <p>{esc(t["footer_copyright"])} <span class="footer-sep">|</span> <a href="http://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{esc(t["footer_icp"])}</a> <span class="footer-sep">|</span> {esc(t["footer_business"])}:<a href="mailto:noverfitting@gmail.com">noverfitting@gmail.com</a> <span class="footer-sep">|</span> <a href="{privacy}">{esc(t["privacy"])}</a> <span class="footer-sep">|</span> <span class="footer-site-links"><a href="{sitemap}">{esc(t["sitemap"])}</a> <span class="footer-sep">|</span> <a href="/{lang}/rss.xml">RSS</a> · <a href="/{lang}/atom.xml">Atom</a></span></p>
+          <p><span>{esc(t["footer_license"])}</span> <span>{runtime}</span></p>
+          <p><span>{esc(t["footer_copyright"])}</span> <a href="http://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{esc(t["footer_icp"])}</a></p>
+          <p><span>{esc(t["footer_business"])}: <a href="mailto:noverfitting@gmail.com">noverfitting@gmail.com</a></span>
+            <a href="{privacy}">{esc(t["privacy"])}</a>
+            <span class="footer-site-links"><a href="{sitemap}">{esc(t["sitemap"])}</a> <span aria-hidden="true" class="footer-sep">·</span> <a href="/{lang}/rss.xml">RSS</a> · <a href="/{lang}/atom.xml">Atom</a></span></p>
         </div>
       </section>
-      <nav class="footer-friends" aria-label="友情链接">
+      <nav class="footer-friends" aria-label="{'友情链接' if lang == 'zh' else 'Friend links'}">
         {friend_links}
         <a class="more-link" href="{more}">{esc(t["footer_more_friends"])}</a>
       </nav>
@@ -1880,7 +1888,10 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
         if sections is not None:
             sections.extend(refs)
     excerpt = entry[f"excerpt_{lang}"]
-    term_links = render_term_pills(entry, lang, current, 8, 12)
+    if entry["type"] == "post":
+        term_links = render_term_pills(entry, lang, current, None, None, grouped=True)
+    else:
+        term_links = f'<div class="terms">{render_term_pills(entry, lang, current, 8, 12)}</div>'
     meta_html = entry_meta_html(entry, lang, include_author=entry.get("type") == "post")
     related = render_related_posts(entry, site, lang, current)
     markdown_kind = entry["type"] if syndication.editorial(entry) else ""
@@ -1921,7 +1932,7 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
       <article class="article"{' data-post-reader' if entry["type"] == "post" else ''}>
         <div class="meta">{meta_html}</div>
         <h1>{esc(title)}</h1>
-        <div class="terms">{term_links}</div>
+        {term_links}
         {f'<div class="reader-toolbar">{tools}</div>' if tools else ""}
         <div class="article-content"{' data-authored' if entry.get('_authored') else ''}>{content}</div>
         {tools}

@@ -610,7 +610,28 @@
       if (item.pages) parts.push(en ? item.pages + (item.pages === 1 ? " page" : " pages") : item.pages + " 个页面");
       return parts.join(" · ");
     };
-    const excerptSnippet = (excerpt) => {
+    const sentences = typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter(en ? "en" : "zh", {granularity: "sentence"}) : null;
+    const excerptSnippet = (item) => {
+      // Clean only the visible preview. Keep the original excerpt searchable, including math.
+      let excerpt = (item.excerpt || "")
+        .replace(/\\\[[\s\S]*?(?:\\\]|$)|\\\([\s\S]*?(?:\\\)|$)|\$\$[\s\S]*?(?:\$\$|$)|\[latex\][\s\S]*?(?:\[\/latex\]|$)/gi, " ")
+        .replace(/(^|[^\\])\$(?![\s$])[^$\n]*?[^\s$]\$(?!\d)/g, "$1 ")
+        .replace(/\$\\[a-z]+[^$]*$/i, " ")
+        .replace(/\s+/gu, " ").trim();
+      // Imported summaries sometimes put a heading immediately before the same opening words.
+      excerpt = excerpt.replace(/^(.{3,64}?)\s+(?=\1)/iu, "");
+      if (excerpt.toLowerCase().startsWith(item.title.toLowerCase())) {
+        const tail = excerpt.slice(item.title.length);
+        if (!tail || /^(?:\s*[:：|]|\s+[-–—]\s)/u.test(tail)) {
+          excerpt = tail.replace(/^[\s:：|–—-]+/u, "");
+        }
+      }
+      if (!excerpt || /^[\s.…:：;；,，。]+$/u.test(excerpt)) return "";
+      const parts = sentences ? Array.from(sentences.segment(excerpt), part => part.segment)
+        : excerpt.match(/[^。！？.!?]+[。！？.!?]*\s*/gu) || [excerpt];
+      const selected = parts.findIndex(part => part.search(pattern) >= 0);
+      if (selected > 0) excerpt = parts.slice(selected).join("").trim();
       const hit = excerpt.search(pattern);
       if (hit <= 32) return excerpt;
       // Keep the match near the start of the visible lines, with a little preceding context.
@@ -656,9 +677,13 @@
             year.textContent = item.published.slice(0, 4);
             heading.append(year);
           }
-          const snippet = highlighted("span", excerptSnippet(item.excerpt || ""));
-          snippet.className = "search-snippet";
-          link.append(heading, snippet);
+          link.append(heading);
+          const preview = excerptSnippet(item);
+          if (preview) {
+            const snippet = highlighted("span", preview);
+            snippet.className = "search-snippet";
+            link.append(snippet);
+          }
         }
         fragment.append(link);
         if (!first) first = link;

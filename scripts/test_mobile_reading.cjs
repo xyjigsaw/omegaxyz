@@ -43,11 +43,36 @@ async function browseAndSearch(browser, lang, js) {
     }
     await menu.locator('a[href*="/apps/"]').click();
     assert.ok(await page.locator(".app-gallery").isVisible());
+    const footer = page.locator(".footer-decl");
+    assert.ok(await footer.getByRole("link", {name:"沪ICP备2026023114号"}).isVisible());
+    assert.ok(await footer.locator("a").evaluateAll(as => as.every(a => {
+      const r = document.createRange();
+      r.selectNodeContents(a);
+      return r.getClientRects().length === 1 && a.getBoundingClientRect().right <= innerWidth;
+    })), "Short footer links wrap as intact units");
+    await visit("2026/06/25/idevtools-safari-devtools-ipad/");
+    const groups = page.locator(".post-terms > div");
+    assert.deepEqual(await groups.locator("dt").allTextContents(), lang === "en" ? ["Categories","Tags"] : ["分类","标签"]);
+    for (const [i,kind] of ["category","tag"].entries()) {
+      const links = groups.nth(i).locator("dd a");
+      assert.ok(await links.count() > 0);
+      assert.ok(await links.evaluateAll((as, prefix) => as.every(a => new URL(a.href).pathname.startsWith(prefix)
+        && getComputedStyle(a,"::before").content === "none"), "/" + lang + "/" + kind + "/"));
+    }
+    await visit("archive/");
+    const sort = await page.locator(".archive-sort").boundingBox();
+    assert.ok(sort.height >= 44 && sort.height <= 54, "Compact sort is a single touch-sized row");
+    assert.ok(await page.locator(".archive-item-meta").first().evaluate(el => {
+      const r = [...el.children].map(child => child.getBoundingClientRect());
+      return Math.max(...r.map(x => x.top)) < Math.min(...r.map(x => x.bottom));
+    }), "Date, comment count and optional pin share a row");
     if (!js) return;
     // A newly indexed entry with a match beyond the first screenful of its excerpt.
     const term = lang === "zh" ? "目标词" : "Needle";
     await page.route("**/search-index.json", r => r.fulfill({json:[{kind:"post", title:"A long title ".repeat(10),
-      published:"2026-12-01", tags:"", excerpt:"Introduction ".repeat(24) + term + " sample".repeat(40), url:"/" + lang + "/"}]}));
+      published:"2026-12-01", tags:"", excerpt:"Introductory sentence. " + "Long example ".repeat(12) + term + " sample".repeat(40), url:"/" + lang + "/"},
+      {kind:"post", title:"Formula note", tags:"", excerpt:"Shared topic Shared topic costs $9 or $12. \\[\\mathcal{L} = \\frac{1", url:"/" + lang + "/example/"},
+      {kind:"page", title:"Math only", tags:"", excerpt:"$$\\mathcal{L}$$", url:"/" + lang + "/math/"}]}));
     await visit("search/?q=" + encodeURIComponent(term));
     const row = page.locator(".search-entry-post");
     await row.waitFor();
@@ -55,10 +80,16 @@ async function browseAndSearch(browser, lang, js) {
       const rect = el => el.getBoundingClientRect();
       const year = a.querySelector("time"), excerpt = a.querySelector(".search-snippet"), mark = excerpt.querySelector("mark");
       return year.textContent === "2026" && rect(year).height <= parseFloat(getComputedStyle(year).lineHeight) + 1 &&
-        rect(mark).bottom <= rect(excerpt).bottom + 1 && excerpt.clientHeight <= 3 * parseFloat(getComputedStyle(excerpt).lineHeight) + 1 &&
+        !excerpt.textContent.includes("Introductory sentence") && rect(mark).bottom <= rect(excerpt).bottom + 1 &&
+        excerpt.clientHeight <= 2 * parseFloat(getComputedStyle(excerpt).lineHeight) + 1 &&
         document.documentElement.scrollWidth <= innerWidth;
     });
     assert.ok(valid, "Year stays intact and the matching text is visible in the short excerpt");
+    await visit("search/?q=mathcal");
+    await page.locator(".search-entry-post").waitFor();
+    assert.equal(await page.locator(".search-entry-post .search-snippet").innerText(), "Shared topic costs $9 or $12.");
+    assert.equal(await page.locator(".search-entry-page").count(), 1);
+    assert.equal(await page.locator(".search-entry-page .search-snippet").count(), 0);
   } finally { await page.close(); }
 }
 
