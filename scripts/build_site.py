@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-page-groups"
+ASSET_VERSION = "20261202-friend-application"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -2107,77 +2107,50 @@ def render_makefriends_entry(entry, lang):
     live_comments = render_giscus(entry, lang)
     archived_comments = render_comments(entry, lang)
     if lang == "zh":
-        intro = "欢迎独立站点交换友情链接。请先添加本站链接，再在下方评论区提交申请。"
-        checklist_title = "申请前请准备"
-        submit_title = "提交格式"
-        site_name = "站点名称"
-        site_desc = "OmegaXYZ"
-        link_label = "站点链接"
-        logo_label = "站点 Logo"
-        logo_note = "建议使用稳定可访问的图片链接"
-        contact_label = "申请位置"
-        contact_note = "使用 GitHub 登录后在下方评论区留言"
-        submit_items = [
-            "你的站点名称",
-            "你的站点链接",
-            "一句简短介绍",
-            "Logo 图片链接",
-            "RSS 地址或联系方式（可选）",
-        ]
-        comment_hint = "请在下方评论区提交，审核通过后会加入友情链接页。"
+        intro = "欢迎独立博客和技术站点交换友链。"
+        directory = "查看友情链接"
+        add_title, apply_title = "添加本站链接", "提交你的站点"
+        add_hint = "请先在你的友链页添加以下信息。"
+        site_name, site_url, site_logo = "站点名称", "网址", "Logo"
+        apply_hint = "通过下方的 GitHub 留言入口提交申请。审核通过后，你的站点就会出现在友链页。"
+        details = ["站点名称和网址", "一句话介绍", "可公开访问的 Logo 图片链接"]
+        optional = "可选：RSS 地址或联系方式"
     else:
-        intro = "Independent blogs and thoughtful technical sites are welcome. Please add OmegaXYZ to your site first, then submit your details in the comments below."
-        checklist_title = "Before Applying"
-        submit_title = "Submission Format"
-        site_name = "Site name"
-        site_desc = "OmegaXYZ"
-        link_label = "Site URL"
-        logo_label = "Site logo"
-        logo_note = "Use a stable public image URL"
-        contact_label = "Where to Apply"
-        contact_note = "Sign in with GitHub and leave a comment below"
-        submit_items = [
-            "Your site name",
-            "Your site URL",
-            "A short description",
-            "Logo image URL",
-            "RSS or contact URL (optional)",
-        ]
-        comment_hint = "Submit the information in the comments below. Approved sites will be added to the friends page."
-    submit_html = "".join(f"<li>{esc(item)}</li>" for item in submit_items)
+        intro = "Independent blogs and technical sites are welcome to exchange links."
+        directory = "View the link directory"
+        add_title, apply_title = "Link to OmegaXYZ", "Send your site details"
+        add_hint = "Add OmegaXYZ to your links page first."
+        site_name, site_url, site_logo = "Site name", "URL", "Logo"
+        apply_hint = "Apply via the GitHub comment link or form below. Once approved, your site will appear in the directory."
+        details = ["Site name and URL", "A one-sentence description", "A public URL for your logo"]
+        optional = "Optional: RSS feed or contact details"
+    directory_url = rel_url(current, path_to_file(f"{lang}/friends/"))
+    details_html = "".join(f"<li>{esc(item)}</li>" for item in details)
     body = f"""
     <main class="wrap band makefriends-page">
-      <section class="makefriends-hero">
-        <h1>{esc(title)}</h1>
-        <p>{esc(intro)}</p>
-      </section>
-      <section class="makefriends-grid" aria-label="{esc(checklist_title)}">
-        <article class="makefriends-card">
-          <span>{esc(site_name)}</span>
-          <strong>{esc(site_desc)}</strong>
-        </article>
-        <article class="makefriends-card">
-          <span>{esc(link_label)}</span>
-          <strong>https://omegaxyz.com/</strong>
-        </article>
-        <article class="makefriends-card">
-          <span>{esc(logo_label)}</span>
-          <strong>https://cdn.omegaxyz.com/2020/01/AI-GIF.gif</strong>
-          <em>{esc(logo_note)}</em>
-        </article>
-        <article class="makefriends-card">
-          <span>{esc(contact_label)}</span>
-          <strong>{esc(I18N[lang]["comments"])}</strong>
-          <em>{esc(contact_note)}</em>
-        </article>
-      </section>
-      <section class="makefriends-submit">
-        <div>
-          <h2>{esc(submit_title)}</h2>
-          <p>{esc(comment_hint)}</p>
+      <div class="makefriends-guide">
+        <header class="makefriends-hero">
+          <div><h1>{esc(title)}</h1><p>{esc(intro)}</p></div>
+          <a class="makefriends-directory" href="{directory_url}">{esc(directory)} <span aria-hidden="true">→</span></a>
+        </header>
+        <div class="makefriends-steps">
+          <section class="makefriends-grid" aria-labelledby="makefriends-add">
+            <h2 id="makefriends-add" data-step="01">{esc(add_title)}</h2>
+            <p>{esc(add_hint)}</p>
+            <dl class="makefriends-record">
+              <dt>{esc(site_name)}</dt><dd><strong>OmegaXYZ</strong></dd>
+              <dt>{esc(site_url)}</dt><dd><a href="{SITE_URL}/">{SITE_URL}/</a></dd>
+              <dt>{esc(site_logo)}</dt><dd><a href="{HOME_LOGO_URL}" target="_blank" rel="noopener noreferrer">{HOME_LOGO_URL}</a></dd>
+            </dl>
+          </section>
+          <section class="makefriends-submit" aria-labelledby="makefriends-apply">
+            <h2 id="makefriends-apply" data-step="02">{esc(apply_title)}</h2>
+            <p>{esc(apply_hint)}</p>
+            <ul>{details_html}</ul>
+            <p class="makefriends-optional">{esc(optional)}</p>
+          </section>
         </div>
-        <ol>{submit_html}</ol>
-      </section>
+      </div>
       {live_comments}
       {archived_comments}
     </main>
