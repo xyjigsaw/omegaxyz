@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-mobile-search-2"
+ASSET_VERSION = "20261202-page-groups"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -68,6 +68,17 @@ PAGE_TITLE_EN_OVERRIDE = {
 PAGE_TITLE_ZH_OVERRIDE = {
     "makefriends": "友链申请",
     "comment": "信号",
+    "friends": "友情链接",
+}
+
+PAGE_GROUPS = {
+    "site": {"zh": "关于本站", "en": "About the Site"},
+    "navigation": {"zh": "内容导航", "en": "Content Navigation"},
+    "products": {"zh": "产品与支持", "en": "Products & Support"},
+}
+PAGE_ROUTE_GROUPS = {
+    **dict.fromkeys(("archive", "article-graph", "python_navigator", "evolutionary-algorithm-navigator"), "navigation"),
+    **dict.fromkeys(("apps", "civ-globe-privacy", "menu-bar-privacy", "idevtools-privacy"), "products"),
 }
 
 FOOTER_LINKS = [
@@ -292,6 +303,9 @@ def load_site():
         owners[url.casefold()] = source
         if entry.get("type") not in {"page", "post"}:
             raise ValueError(f"{source}: type must be post or page")
+        if "page_group" in entry and (entry["type"] != "page" or not isinstance(entry["page_group"], str)
+                                      or entry["page_group"] not in PAGE_GROUPS):
+            raise ValueError(f"{source}: page_group is only for pages; expected one of {', '.join(PAGE_GROUPS)}")
         if entry["type"] == "page" and entry["slug"] in EXCLUDE_PAGE_SLUGS:
             raise ValueError(f"{source}: reserved retired page slug: {entry['slug']}")
         for kind in ("tags", "categories"):
@@ -502,6 +516,7 @@ def markdown_file_to_entry(path):
         "id": 900000 + int(hashlib.md5(slug.encode("utf-8")).hexdigest()[:7], 16) % 99999,
         "_source": str(path),
         "type": kind,
+        **({"page_group": meta["page_group"]} if "page_group" in meta else {}),
         "title_zh": title,
         "title_en": meta.get("title_en") or title,
         "excerpt_zh": excerpt_zh,
@@ -1537,7 +1552,7 @@ def render_page_link(title, route, href, external=False):
             f'<span class="page-link-go" aria-hidden="true">{"↗" if external else "→"}</span></a>')
 
 
-def render_page_card(entry, lang, current_file):
+def render_page_card(entry, lang, current_file, lead=False):
     href = rel_url(current_file, path_to_file(entry_path(entry, lang)))
     summaries = {
         "friends": {"zh": "独立博客与技术社区的友链目录。", "en": "Independent blogs and technical communities in the OmegaXYZ directory."},
@@ -1551,9 +1566,13 @@ def render_page_card(entry, lang, current_file):
     }
     route = entry["url"].strip("/")
     summary = summaries.get(route)
-    excerpt = summary[lang] if summary else short_text(entry.get(f"excerpt_{lang}") or entry.get(f"content_{lang}", ""), 132)
+    excerpt = entry.get(f"excerpt_{lang}", "")
+    if summary:
+        excerpt = summary[lang]
+    elif not (lead and excerpt):
+        excerpt = short_text(excerpt or entry.get(f"content_{lang}", ""), 132)
     return f"""
-    <a class="page-card" href="{href}">
+    <a class="page-card{' page-card-lead' if lead else ''}" href="{href}">
       {page_print(route)}
       <time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time>
       <strong>{esc(entry[f'title_{lang}'])}</strong>
@@ -2451,11 +2470,25 @@ def render_pager(lang, current, page, pages):
 def render_pages_index(site, lang):
     current = path_to_file(f"{lang}/pages/")
     pages = [e for e in site["entries"] if e["type"] == "page"]
-    items = [render_page_card(entry, lang, current) for entry in pages]
+    groups = {key: [] for key in PAGE_GROUPS}
+    for page in pages:
+        key = page.get("page_group") or PAGE_ROUTE_GROUPS.get(page["url"].strip("/"), "site")
+        groups[key].append(page)
+    sections = []
+    for key, members in groups.items():
+        if not members:
+            continue
+        if key == "products":
+            members.sort(key=lambda page: page["url"] != "apps/")
+        cards = "".join(render_page_card(page, lang, current, lead=key == "products" and page["url"] == "apps/")
+                        for page in members)
+        sections.append(f'<section class="page-group" data-group="{key}" aria-labelledby="group-{key}">'
+                        f'<h2 id="group-{key}">{esc(PAGE_GROUPS[key][lang])} <small>{len(members)}</small></h2>'
+                        f'<div class="page-card-grid">{cards}</div></section>')
     body = f"""
     <main class="wrap band pages-page directory-page">
       <header class="section-head"><h1>{esc(I18N[lang]["all_pages"])}</h1><span class="directory-count">{len(pages)} {"个独立页面" if lang == "zh" else "standalone pages"}</span></header>
-      <div class="directory-body page-card-grid">{''.join(items)}</div>
+      <div class="directory-body">{''.join(sections)}</div>
     </main>"""
     desc = ("浏览 OmegaXYZ 的独立页面：应用介绍、学习导航、站点历史、友链与隐私政策。"
             if lang == "zh" else "Explore OmegaXYZ’s standalone pages: apps, study guides, site history, friends and privacy policies.")

@@ -870,6 +870,13 @@ a.pill:hover {
 .directory-body { padding-block: 26px 56px; }
 .pages-page > .directory-body { padding: 0; }
 .pages-page > .section-head { align-items: center; }
+.page-group + .page-group { margin-block-start: 36px; }
+.page-group h2 {
+  display: flex; align-items: baseline; gap: 9px; margin: 0 0 12px;
+  color: var(--ink); font-size: 1.15rem; line-height: 1.4;
+}
+.page-group h2 small { color: var(--muted); font: .8rem/1.4 var(--dir-mono); }
+.page-group h2::after { content: ""; flex: 1; align-self: center; height: 1px; background: var(--line); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .directory-body a:is(.page-card,.friend-card) { position: relative; overflow: hidden; }
   .directory-body a:is(.page-card,.friend-card):hover::after {
@@ -947,6 +954,20 @@ a.pill:hover {
 }
 .page-card-route span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-card-route b { color: var(--accent); font: 1.15rem/1 var(--dir-mono); }
+.page-group[data-group="products"] .page-card { min-height: 0; }
+.page-card.page-card-lead { grid-column: 1 / -1; border-color: color-mix(in srgb, var(--category) 38%, var(--line)); }
+@media (min-width: 700px) {
+  .page-card.page-card-lead {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: center;
+    gap: 6px 24px; padding: 22px;
+  }
+  .page-card-lead :is(time,strong,.page-card-excerpt) { grid-column: 1; }
+  .page-card-lead strong { font-size: 1.3rem; }
+  .page-card-lead .page-card-route {
+    grid-column: 2; grid-row: 1 / span 3; align-self: center; gap: 14px;
+    margin: 0; padding: 0; border: 0;
+  }
+}
 @media (max-width: 560px) {
   .page-strip .page-link { gap: 7px; padding: 9px 12px; min-height: 54px; }
 }

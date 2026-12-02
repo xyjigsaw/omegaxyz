@@ -8,6 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
+
 import build_site as site
 from archive_posts import archive_posts
 
@@ -205,6 +207,20 @@ class Publishing(unittest.TestCase):
         self.assertEqual([t["slug"] for t in entry["tags"]], ["ios", "ipad"])
         self.draft("archive/unmatched.en.md", "Translation")
         with self.assertRaisesRegex(ValueError, "unmatched.en.md.*no matching"):
+            site.load_site()
+
+    def test_new_page_directory_groups(self):
+        for name, group in (("news", ""), ("guide", "page_group: navigation\n")):
+            self.draft(name + ".md", f"---\ntype: page\ntitle: {name}\ndate: 2026-12-01\n{group}---\nBody")
+        model = site.load_site()
+        for lang in ("zh", "en"):
+            site.render_pages_index(model, lang)
+            doc = BeautifulSoup((self.out/lang/"pages/index.html").read_text(), "html.parser")
+            self.assertEqual([s["data-group"] for s in doc.select(".page-group")], ["site", "navigation"])
+            self.assertEqual([a["href"] for a in doc.select(".page-group .page-card")],
+                             ["../news/index.html", "../guide/index.html"])
+        self.draft("typo.md", "---\ntype: page\ntitle: Typo\ndate: 2026-12-01\npage_group: prodcuts\n---\nBody")
+        with self.assertRaisesRegex(ValueError, "typo.md.*page_group"):
             site.load_site()
 
     def test_local_links_and_bilingual_archive_round_trip(self):

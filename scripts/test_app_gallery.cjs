@@ -78,6 +78,16 @@ async function check(browser, lang, width, js) {
     await page.goto(new URL(lang + "/pages/", base).href);
     const cards = page.locator(".page-card");
     await checkCardBackdrops(cards);
+    const groups = page.locator(".page-group");
+    assert.deepEqual(await groups.evaluateAll(ns => ns.map(n => n.dataset.group)), ["site", "navigation", "products"]);
+    for (const group of await groups.all()) {
+      assert.equal(Number(await group.locator("h2 small").innerText()), await group.locator(".page-card").count());
+    }
+    const index = await (await page.request.get(new URL(lang + "/search-index.json",base).href)).json();
+    assert.deepEqual(await cards.evaluateAll(as => as.map(a => new URL(a.href).pathname.replace(/index\.html$/, "")).sort()),
+      index.filter(r => r.kind === "page").map(r => r.url).sort());
+    assert.ok(await groups.last().locator(".page-card").first().evaluate(a =>
+      a.classList.contains("page-card-lead") && a.pathname.endsWith("/apps/index.html")));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.locator('a.page-card[href*="/apps/"]').click();
     const posters = page.locator(".exhibit-poster"), works = page.locator(".exhibit-work");
