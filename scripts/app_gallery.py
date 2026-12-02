@@ -8,11 +8,11 @@ CDN = "https://cdn.omegaxyz.com/"
 CATALOG = Path(__file__).resolve().parents[1] / "content/app-gallery.json"
 RESEARCH_PRODUCTS = (
     ("idealens", "IdeaLens", "https://idea.acemap.cn/",
-     "沿概念图找到相关论文，对照原文比较研究方法，生成带引用的报告。",
-     "Map a topic, compare methods in the original papers, and build a report with citations."),
+     "浏览论文图谱，对比研究方法",
+     "Map papers and compare methods"),
     ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home",
-     "旧版归档：追踪论文中经常一起出现的概念，从预测的新联系中寻找跨学科研究思路。",
-     "Legacy archive: Trace which concepts co-occur in papers to predict links across fields."),
+     "旧版归档：从概念关联找选题",
+     "Legacy archive: Find ideas in concept links"),
 )
 
 
