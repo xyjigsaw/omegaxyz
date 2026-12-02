@@ -48,7 +48,7 @@ function adapt() {
   }
   if (!controls || layout.hasAttribute("data-mobile-contents") || !window.HTMLDialogElement?.prototype.showModal) return;
   const headings = [...layout.querySelectorAll(".article-content [data-reader-heading]")];
-  const panels = [...layout.querySelectorAll("[data-toc]")].map(toc => toc.closest(".side-box")).filter(Boolean);
+  const panels = [...layout.querySelectorAll(".sidebar [data-toc]")].map(toc => toc.closest(".side-box")).filter(Boolean);
   layout.dataset.mobileContents = headings.length && panels.length ? "ready" : "empty";
   panels.forEach(panel => panel.classList.add("desktop-contents-panel"));
   if (layout.dataset.mobileContents === "empty") return;

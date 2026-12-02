@@ -409,6 +409,7 @@
   classifyArticleImages();
 
   document.querySelectorAll("[data-toc]").forEach((box) => {
+    if (box.closest("[data-post-reader]")) return;
     const content = document.querySelector(".article-content");
     if (!content) return;
     // Old WordPress bodies also use h1 for sections. Keep the h2/h3 numbering
@@ -522,7 +523,8 @@
     const content = article.querySelector(".article-content");
     if (!content || article.querySelector(".article-reading-controls")) return;
     const layout = article.closest(".layout");
-    const tocPanels = [...new Set(Array.from(layout.querySelectorAll("[data-toc]"))
+    const panelSelector = article.matches("[data-post-reader]") ? ".sidebar [data-toc]" : "[data-toc]";
+    const tocPanels = [...new Set(Array.from(layout.querySelectorAll(panelSelector))
       .filter((toc) => toc.children.length)
       .map((toc) => toc.closest(".side-box") || toc))];
     const zh = document.documentElement.lang === "zh";

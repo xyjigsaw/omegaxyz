@@ -5,6 +5,17 @@ from article_sections import add_sections
 
 
 class ArticleSections(unittest.TestCase):
+    def test_imported_toc_removed_without_changing_citations_or_authored_content(self):
+        heading = '<h2 data-x=">">One</h2><h3>Two</h3>'
+        marker = '<nav class="inline-toc side-box" data-toc=""></nav>'
+        code = '<pre><code>' + marker + '</code></pre><p><code>[toc]</code></p>'
+        authored = '<nav><a href="#old">Contents</a></nav><p>工作目录</p>'
+        original = add_sections(heading + code + authored)
+        self.assertEqual(add_sections(marker + heading + '<p>[[ToC]]</p>' + code + authored), original)
+        self.assertEqual(add_sections('<p id="old">[toc]</p>' + marker), ('<span id="old"></span>', []))
+        self.assertEqual(add_sections('<blockquote><p>[toc]</p></blockquote>')[0],
+                         '<blockquote><p>[toc]</p></blockquote>')
+
     def test_existing_ids_duplicates_numbering_and_excluded_markup(self):
         source = ('<h1>题目</h1><pre><h2>code</h2></pre><h2 id="kept">Kept</h2>\n'
                   '<h2 title="a > b">A <i>test</i></h2><h3>A test</h3><i id="section-3"></i>')

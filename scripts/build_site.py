@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-reader-details"
+ASSET_VERSION = "20261202-centered-colophon"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -155,7 +155,8 @@ I18N = {
         "results": "篇文章",
         "no_results": "没有匹配的文章",
         "filter_by_tag": "按标签筛选",
-        "footer_license": "该网站原创代码采用 Apache 2.0 授权，原创文章采用 BY-NC-SA 4.0 授权",
+        "code_license": "原创代码：Apache 2.0 授权",
+        "article_license": "原创文章：BY-NC-SA 4.0 授权",
         "footer_runtime": "网站自 {start} 起已运行 {days} 天",
         "footer_copyright": "Copyright © 2026 OmegaXYZ 版权所有 转载请注明出处",
         "footer_icp": "沪ICP备2026023114号",
@@ -210,8 +211,9 @@ I18N = {
         "results": "posts",
         "no_results": "No matching posts",
         "filter_by_tag": "Filter by tag",
-        "footer_license": "Original code on this site is licensed under Apache 2.0; original articles are licensed under BY-NC-SA 4.0.",
-        "footer_runtime": "Site running for {days} days since {start}",
+        "code_license": "Original code: Apache 2.0",
+        "article_license": "Original articles: BY-NC-SA 4.0",
+        "footer_runtime": "{days} days online since {start}",
         "footer_copyright": "Copyright © 2026 OmegaXYZ. Please cite the source when reposting.",
         "footer_icp": "沪ICP备2026023114号",
         "footer_business": "Business",
@@ -1366,8 +1368,9 @@ def footer(current_file, lang):
           <span>OmegaXYZ</span>
         </a>
         <div class="footer-decl">
-          <p><span>{esc(t["footer_license"])}</span> <span>{runtime}</span></p>
-          <p><span>{esc(t["footer_copyright"])}</span> <a href="http://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{esc(t["footer_icp"])}</a></p>
+          <p class="footer-rights"><span>{esc(t["footer_copyright"])}</span>
+            <span class="license-name">{esc(t["code_license"])}</span> <span class="license-name">{esc(t["article_license"])}</span></p>
+          <p class="footer-registration"><a href="http://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">{esc(t["footer_icp"])}</a> <span>{runtime}</span></p>
           <p><span>{esc(t["footer_business"])}: <a href="mailto:noverfitting@gmail.com">noverfitting@gmail.com</a></span>
             <a href="{privacy}">{esc(t["privacy"])}</a>
             <span class="footer-site-links"><a href="{sitemap}">{esc(t["sitemap"])}</a> <span aria-hidden="true" class="footer-sep">·</span> <a href="/{lang}/rss.xml">RSS</a> · <a href="/{lang}/atom.xml">Atom</a></span></p>
@@ -1445,7 +1448,7 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
         f'\n  <link rel="stylesheet" href="{katex}">'
     ) if article_assets else ""
     body_assets = ARTICLE_ASSETS if article_assets else ""
-    version = {"article-graph": "20261127-graph-day1", "article-contents": "20261202-reading-rail"}.get(feature, ASSET_VERSION)
+    version = {"article-graph": "20261127-graph-day1", "article-contents": "20261202-single-outline"}.get(feature, ASSET_VERSION)
     feature_css = f'<link rel="stylesheet" href="/assets/{feature}.css?v={version}">' if feature else ""
     feature_js = f'<script type="module" src="/assets/{feature}.js?v={version}"></script>' if feature else ""
     reader_head = '<link rel="alternate" type="text/markdown" href="index.md">' if markdown_kind else ""

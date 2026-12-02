@@ -50,6 +50,19 @@ async function browseAndSearch(browser, lang, js) {
       r.selectNodeContents(a);
       return r.getClientRects().length === 1 && a.getBoundingClientRect().right <= innerWidth;
     })), "Short footer links wrap as intact units");
+    const sameLine = els => {
+      const rects = els.map(e => e.getBoundingClientRect());
+      return Math.max(...rects.map(r => r.top)) < Math.min(...rects.map(r => r.bottom));
+    };
+    const centered = await page.locator(".footer-logo").boundingBox();
+    assert.ok(Math.abs(centered.x + centered.width / 2 - 160) < 2, "Mobile footer brand centered");
+    await page.setViewportSize({width:1280,height:800});
+    for (const row of ["footer-rights","footer-registration"]) {
+      assert.ok(await footer.locator("." + row + " > *").evaluateAll(sameLine), row + " fits on desktop");
+    }
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await footer.locator(".footer-registration > *").evaluateAll(sameLine), "Registration and uptime fit together");
+    await page.setViewportSize({width:320,height:760});
     await visit("2026/06/25/idevtools-safari-devtools-ipad/");
     const groups = page.locator(".post-terms > div");
     assert.deepEqual(await groups.locator("dt").allTextContents(), lang === "en" ? ["Categories","Tags"] : ["分类","标签"]);
@@ -58,6 +71,24 @@ async function browseAndSearch(browser, lang, js) {
       assert.ok(await links.count() > 0);
       assert.ok(await links.evaluateAll((as, prefix) => as.every(a => new URL(a.href).pathname.startsWith(prefix)
         && getComputedStyle(a,"::before").content === "none"), "/" + lang + "/" + kind + "/"));
+    }
+    assert.equal(await groups.evaluateAll(sameLine), false, "Long tag group wraps below categories");
+    await groups.evaluateAll(rows => rows.forEach(row => {
+      const links = row.querySelectorAll("dd a");
+      links[0].textContent = "AI";
+      for (const a of [...links].slice(1)) a.remove();
+    }));
+    assert.ok(await groups.evaluateAll(sameLine), "Two short groups share one line even on a phone");
+    await groups.nth(1).locator("dd a").evaluate(a => a.textContent = "LongTerm".repeat(26));
+    assert.equal(await groups.evaluateAll(sameLine), false);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await visit("2024/12/18/alpacafarm/");
+    assert.equal(await page.locator(".article-content nav.inline-toc").count(), 0);
+    if (js) {
+      await page.locator(".contents-trigger").click();
+      assert.ok(await page.getByRole("dialog").locator("a").count() > 0);
+      await page.getByRole("dialog").locator("a").first().click();
+      assert.ok(await page.locator(".article-content :target").count());
     }
     await visit("archive/");
     const sort = await page.locator(".archive-sort").boundingBox();

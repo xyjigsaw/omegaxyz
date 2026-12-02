@@ -77,6 +77,11 @@ function inspect(width) {
       errors.push("related list is not between article and comments");
   }
   const toc = main.querySelector(".sidebar [data-toc]");
+  if (body && article.hasAttribute("data-post-reader") &&
+      [...body.querySelectorAll("nav.inline-toc[data-toc]")].some(n =>
+        !n.closest("pre,code,template,textarea,blockquote") && (!n.innerHTML.trim() || n.querySelector(":scope > .toc-list")))) {
+    errors.push("duplicate generated contents inside the post body");
+  }
   if (body && !main.classList.contains("privacy-page")) {
     const headings = [...body.querySelectorAll("h1,h2,h3")].filter(h =>
       h.textContent.trim() && !h.closest("pre,code,template,nav,[hidden]"));
