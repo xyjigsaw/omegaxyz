@@ -16,6 +16,7 @@ from article_graph import build_graph
 from app_gallery import gallery_body, gallery_strip, product_shortcuts, shot_dialog
 from article_sections import add_sections
 from archive_posts import archive_plan, is_post
+from directory_art import directory_art
 import syndication
 
 
@@ -27,11 +28,12 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-home-directory"
+ASSET_VERSION = "20261202-illustrated-directory"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
-    ("浏览本站", "Explore the Site", ("archive", "webhistory", "apps", "privacy")),
-    ("作者与交流", "Community", ("about", "comment", "friends", "makefriends")),
+    ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "webhistory")),
+    ("本站与作者", "Site & Author", ("apps", "about", "privacy")),
+    ("交流与友链", "Community", ("comment", "friends", "makefriends")),
 )
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
@@ -1555,12 +1557,6 @@ def page_print(route):
             f'stroke-linecap="round" stroke-linejoin="round">{art}</svg></span>')
 
 
-def render_page_link(title, route, href, external=False):
-    attrs = ' target="_blank" rel="noopener noreferrer"' if external else ''
-    return (f'<a class="page-link" href="{esc(href)}"{attrs}>{page_print(route)}<strong>{esc(title)}</strong>'
-            f'<span class="page-link-go" aria-hidden="true">{"↗" if external else "→"}</span></a>')
-
-
 def article_graph_data(site):
     if "_graph" not in site:
         site["_graph"] = build_graph(site["entries"])
@@ -1599,24 +1595,40 @@ def home_graph_print(nodes):
 def render_home_directory(site, lang, current, by_route):
     zh = lang == "zh"
     short_titles = {"privacy": "本站隐私政策" if zh else "Site Privacy", "makefriends": "友链申请" if zh else "Link Exchange"}
+    posts, _, nodes = article_graph_data(site)
+    def amount(n, unit, one, many):
+        return f"{n} {unit}" if zh else f"{n} {one if n == 1 else many}"
+
+    dated = sorted({p["date"][:4] for p in posts})
+    captions = {
+        "article-graph": amount(len(posts), "篇文章", "article", "articles"),
+        "archive": " – ".join(dict.fromkeys((dated[0], dated[-1]))) if dated else "",
+        "webhistory": amount(len(TIMELINE), "条大事记", "milestone", "milestones"),
+        "apps": "iPad 与 iPhone" if zh else "iPad & iPhone",
+        "about": "徐奕 · Yi Xu" if zh else "Yi Xu · CV",
+        "privacy": "数据与 Cookie" if zh else "Data & cookies",
+        "comment": amount(entry_comment_count(by_route.get("comment", {})), "条留言", "message", "messages"),
+        "friends": amount(sum(bool(url) for _, _, url, _ in FRIEND_LINKS), "个站点", "site", "sites"),
+        "makefriends": "交换站点链接" if zh else "Submit your site",
+    }
     groups = []
-    if "article-graph" in by_route:
-        graph = by_route["article-graph"]
-        posts, _, nodes = article_graph_data(site)
-        years = "–".join(dict.fromkeys(p["date"][:4] for p in (posts[-1], posts[0]))) if posts else ""
-        count = f'{len(posts)} 篇文章' if zh else f'{len(posts)} {"article" if len(posts) == 1 else "articles"}'
-        groups.append(f'<a class="page-link directory-feature" href="{rel_url(current, path_to_file(entry_path(graph, lang)))}">'
-                      f'{home_graph_print(nodes)}<small>{esc(years)}</small><strong>{esc(graph[f"title_{lang}"])}</strong>'
-                      f'<span class="directory-population">{esc(count)}</span><span class="page-link-go" aria-hidden="true">→</span></a>')
     for group_zh, group_en, routes in HOME_PAGE_ROUTES:
         items = []
         for route in routes:
             if route == "about":
-                items.append(render_page_link("关于我" if zh else "About Me", route, ABOUT_URL, external=True))
+                href, title = ABOUT_URL, "关于我" if zh else "About Me"
             elif route in by_route:
                 page = by_route[route]
                 title = short_titles.get(route, page[f"title_{lang}"])
-                items.append(render_page_link(title, route, rel_url(current, path_to_file(entry_path(page, lang)))))
+                href = rel_url(current, path_to_file(entry_path(page, lang)))
+            else:
+                continue
+            art = home_graph_print(nodes) if route == "article-graph" else directory_art(route, posts, TIMELINE)
+            attrs = ' target="_blank" rel="noopener noreferrer"' if route == "about" else ''
+            items.append(f'<a class="page-link" data-plate="{esc(route)}" href="{esc(href)}"{attrs}>'
+                         f'<span class="directory-art" aria-hidden="true">{art}</span>'
+                         f'<strong>{esc(title)}</strong><small>{esc(captions.get(route, ""))}</small>'
+                         f'<span class="page-link-go" aria-hidden="true">{"↗" if route == "about" else "→"}</span></a>')
         if items:
             groups.append(f'<section class="home-directory-group"><h3>{esc(group_zh if zh else group_en)}'
                           f'<small>{len(items):02}</small></h3><ul>{"".join("<li>" + link + "</li>" for link in items)}</ul></section>')

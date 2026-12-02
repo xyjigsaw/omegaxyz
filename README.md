@@ -138,7 +138,7 @@ pin_order: 0
 
 `content/extra_entries.json` 与 `data/site.json` 的文章记录也支持 JSON 字段 `"pinned": true`、`"pin_order": 0`。首页「最新笔记」与归档默认使用相同的置顶规则：置顶文章排在前面，其余文章按真实发布日期倒序。分类和标签列表保留置顶优先，首页随机模式仍随机抽取。
 
-首页「页面」由文章关联图谱主入口和两组精选链接组成。图谱小图及文章数在构建时从同一份文章关系数据生成，不额外加载交互图谱。分组和链接顺序由 `scripts/build_site.py` 中的 `HOME_PAGE_ROUTES` 指定，新增页面不会自动挤进首页。「全部页面」仍会按组自动收录新页面；「关于我」是外链，不占站内页面数，也不进入站内搜索和 sitemap。
+首页「页面」是分成「阅读与探索」「本站与作者」「交流与友链」三组的插图目录。九个入口等权展示，不需要加载图片或交互脚本。文章图谱、历年发文分布、建站时间线，以及留言和友链数量会在构建时从对应数据重新生成。精选入口和顺序由 `scripts/build_site.py` 的 `HOME_PAGE_ROUTES` 指定；调整入口时同步更新双语图注、`scripts/directory_art.py` 的插图和首页展示测试。新增页面不会自动挤进首页，但「全部页面」会按组自动收录。「关于我」是外链，不占站内页面数，也不进入站内搜索和 sitemap。
 
 首页「产品」不占用最新笔记的名额。三款 iOS 应用与 iOS 展墙共用 `content/app-gallery.json`；网页产品列在 `scripts/app_gallery.py` 的 `RESEARCH_PRODUCTS`，使用项目官方 Logo 和入口。DeepReport 保留旧版归档入口，不与 IdeaLens 共用首页地址。
 
