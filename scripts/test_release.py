@@ -27,9 +27,11 @@ class Release(unittest.TestCase):
                 (posts/name).write_text(name)
             bundle.mkdir()
             (repo/"data").mkdir()
+            (repo/".gitignore").write_bytes((Path(__file__).resolve().parents[1]/".gitignore").read_bytes())
             for name in state.STATE:
-                (repo/"data"/name).write_text("{}")
                 (bundle/name).write_text('{"new":1}')
+                if name != "discussion-state.json":
+                    (repo/"data"/name).write_text("{}")
             git("add", ".")
             git("commit", "-qm", "manuscript")
             source = git("rev-parse", "HEAD")
@@ -45,6 +47,8 @@ class Release(unittest.TestCase):
             for name in ("new.md", "new.en.md"):
                 self.assertEqual(git("show", archived+":content/posts/archive/"+name), name)
             self.assertEqual(git("show", archived+":README.md"), "Updated instructions")
+            for name in state.STATE:
+                self.assertEqual(git("show", archived+":data/"+name), '{"new":1}')
             state.finalize(repo, source, bundle)
             self.assertEqual(state.remote_tip(repo), archived)
             git("merge", "--ff-only", archived)
