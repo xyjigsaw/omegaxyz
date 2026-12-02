@@ -136,7 +136,11 @@ pin_order: 0
 
 `pin_order` 选填，数值越小越靠前；相同优先级按原日期倒序。取消置顶写 `pinned: false` 或移除该字段。双语伴随文件共用主文件元数据，自动归档后设置继续生效。
 
-`content/extra_entries.json` 与 `data/site.json` 的文章记录也支持 JSON 字段 `"pinned": true`、`"pin_order": 0`。首页「最新笔记」与归档默认使用相同的置顶规则：置顶文章排在前面，其余文章按真实发布日期倒序。分类和标签列表保留置顶优先，首页随机模式仍随机抽取。「页面」区块下方的 iOS 应用展示与展墙共用 `content/app-gallery.json`，不占用最新笔记的名额。
+`content/extra_entries.json` 与 `data/site.json` 的文章记录也支持 JSON 字段 `"pinned": true`、`"pin_order": 0`。首页「最新笔记」与归档默认使用相同的置顶规则：置顶文章排在前面，其余文章按真实发布日期倒序。分类和标签列表保留置顶优先，首页随机模式仍随机抽取。
+
+首页「页面」是精选入口，由 `scripts/build_site.py` 的 `HOME_PAGE_ROUTES` 指定，不会因为新增独立页面而把学习导航或产品隐私页自动挤进首页。「全部页面」仍会按组自动收录新页面；「关于我」指向个人主页，是外链，不占站内页面数，也不进入站内搜索和 sitemap。
+
+首页「产品」不占用最新笔记的名额。三款 iOS 应用与 iOS 展墙共用 `content/app-gallery.json`；网页产品列在 `scripts/app_gallery.py` 的 `RESEARCH_PRODUCTS`，使用项目官方 Logo 和入口。DeepReport 保留旧版归档入口，不与 IdeaLens 共用首页地址。
 
 搜索优先完整标题和连续短语，也支持用空格分隔、顺序不限的多个词，在标题、摘要、分类和标签中交叉匹配。文章结果显示发表年份。发布时文章正文的一至三级标题会获得独立链接，既有标题 ID 和旧目录编号仍可访问；标题旁可复制本节引用，`index.md` 开头也列出对应的网页章节链接。
 

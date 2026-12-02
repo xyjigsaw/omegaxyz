@@ -218,7 +218,7 @@ class Publishing(unittest.TestCase):
             doc = BeautifulSoup((self.out/lang/"pages/index.html").read_text(), "html.parser")
             self.assertEqual([s["data-group"] for s in doc.select(".page-group")], ["site", "navigation"])
             self.assertEqual([a["href"] for a in doc.select(".page-group .page-card")],
-                             ["../news/index.html", "../guide/index.html"])
+                             ["../news/index.html", "https://cv.omegaxyz.com/", "../guide/index.html"])
         self.draft("typo.md", "---\ntype: page\ntitle: Typo\ndate: 2026-12-01\npage_group: prodcuts\n---\nBody")
         with self.assertRaisesRegex(ValueError, "typo.md.*page_group"):
             site.load_site()

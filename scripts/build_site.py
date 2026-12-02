@@ -27,7 +27,9 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-friend-application"
+ASSET_VERSION = "20261202-home-products"
+ABOUT_URL = "https://cv.omegaxyz.com/"
+HOME_PAGE_ROUTES = ("friends", "webhistory", "makefriends", "comment", "article-graph", "archive", "apps", "privacy")
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -1571,13 +1573,21 @@ def render_page_card(entry, lang, current_file, lead=False):
         excerpt = summary[lang]
     elif not (lead and excerpt):
         excerpt = short_text(excerpt or entry.get(f"content_{lang}", ""), 132)
+    date = esc(date_only(entry["date"]))
+    return page_card_markup(entry[f"title_{lang}"], route, href, excerpt,
+                            f'<time class="page-card-date" datetime="{date}">{date}</time>', lead=lead)
+
+
+def page_card_markup(title, route, href, excerpt, meta_html, lead=False, external=False):
+    attrs = ' target="_blank" rel="noopener noreferrer"' if external else ""
+    location = urlparse(href).netloc if external else f"/{route}/"
     return f"""
-    <a class="page-card{' page-card-lead' if lead else ''}" href="{href}">
+    <a class="page-card{' page-card-lead' if lead else ''}" href="{esc(href)}"{attrs}>
       {page_print(route)}
-      <time class="page-card-date" datetime="{esc(date_only(entry['date']))}">{esc(date_only(entry['date']))}</time>
-      <strong>{esc(entry[f'title_{lang}'])}</strong>
+      {meta_html}
+      <strong>{esc(title)}</strong>
       <span class="page-card-excerpt">{esc(excerpt)}</span>
-      <span class="page-card-route" aria-hidden="true"><span>/{esc(route)}/</span><b>→</b></span>
+      <span class="page-card-route" aria-hidden="true"><span>{esc(location)}</span><b>{'↗' if external else '→'}</b></span>
     </a>
     """
 
@@ -1619,16 +1629,13 @@ def render_home(site, lang, current=None):
     write(home_data_file, json.dumps(all_rows, ensure_ascii=False))
     home_data_url = rel_url(current, home_data_file)
     latest_rows = "".join(render_latest_row(e, lang, current, eager=i == 0) for i, e in enumerate(posts[:9]))
-    priority_slugs = ["friends", "webhistory", "makefriends", "comment", "article-graph"]
-    home_pages = [p for p in pages if p["slug"] not in ("evolutionary-algorithm-navigator", "menu-bar-privacy", "idevtools-privacy")]
-    ordered_pages = sorted(
-        home_pages,
-        key=lambda p: priority_slugs.index(p["slug"]) if p["slug"] in priority_slugs else len(priority_slugs),
-    )
+    by_route = {p["url"].strip("/"): p for p in pages}
+    ordered_pages = (by_route[route] for route in HOME_PAGE_ROUTES if route in by_route)
     about_label = "关于我" if lang == "zh" else "About Me"
-    page_links = "".join(render_page_link(e[f"title_{lang}"], e["slug"], rel_url(current, path_to_file(entry_path(e, lang))))
-                         for e in ordered_pages[:5])
-    page_links += render_page_link(about_label, "about", "https://cv.omegaxyz.com/", external=True)
+    home_labels = {"privacy": "本站隐私政策" if lang == "zh" else "Site Privacy Policy"}
+    page_links = "".join(render_page_link(home_labels.get(e["slug"], e[f"title_{lang}"]), e["slug"], rel_url(current, path_to_file(entry_path(e, lang))))
+                         for e in ordered_pages)
+    page_links += render_page_link(about_label, "about", ABOUT_URL, external=True)
     term_counts = {}
     for entry in posts:
         for term in entry["categories"]:
@@ -1703,7 +1710,7 @@ def render_home(site, lang, current=None):
         <div class="section-head"><div><h2>{esc(t['pages'])}</h2></div></div>
         <div class="page-strip">{page_links}</div>
       </section>
-      {gallery_strip(lang) if any(p["slug"] == "apps" for p in pages) else ""}
+      {gallery_strip(lang, include_apps="apps" in by_route)}
     </main>
     """
     desc = ("徐奕的编程、机器学习与数学笔记。浏览近期文章、开发工具和历年技术专题。"
@@ -2449,18 +2456,25 @@ def render_pages_index(site, lang):
         groups[key].append(page)
     sections = []
     for key, members in groups.items():
-        if not members:
+        if not members and key != "site":
             continue
         if key == "products":
             members.sort(key=lambda page: page["url"] != "apps/")
         cards = "".join(render_page_card(page, lang, current, lead=key == "products" and page["url"] == "apps/")
                         for page in members)
+        count = len(members)
+        if key == "site":
+            zh = lang == "zh"
+            cards += page_card_markup("关于我" if zh else "About Me", "about", ABOUT_URL,
+                                      "徐奕的研究、论文与项目。" if zh else "Yi Xu’s research, publications and projects.",
+                                      f'<span class="page-card-date">{"外部链接" if zh else "External link"}</span>', external=True)
+            count += 1
         sections.append(f'<section class="page-group" data-group="{key}" aria-labelledby="group-{key}">'
-                        f'<h2 id="group-{key}">{esc(PAGE_GROUPS[key][lang])} <small>{len(members)}</small></h2>'
+                        f'<h2 id="group-{key}">{esc(PAGE_GROUPS[key][lang])} <small>{count}</small></h2>'
                         f'<div class="page-card-grid">{cards}</div></section>')
     body = f"""
     <main class="wrap band pages-page directory-page">
-      <header class="section-head"><h1>{esc(I18N[lang]["all_pages"])}</h1><span class="directory-count">{len(pages)} {"个独立页面" if lang == "zh" else "standalone pages"}</span></header>
+      <header class="section-head"><h1>{esc(I18N[lang]["all_pages"])}</h1><span class="directory-count">{len(pages)} {"个独立页面 · 1 个外链" if lang == "zh" else "standalone pages · 1 external link"}</span></header>
       <div class="directory-body">{''.join(sections)}</div>
     </main>"""
     desc = ("浏览 OmegaXYZ 的独立页面：应用介绍、学习导航、站点历史、友链与隐私政策。"

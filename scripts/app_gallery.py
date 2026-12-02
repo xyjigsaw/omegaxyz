@@ -6,6 +6,10 @@ from pathlib import Path
 
 CDN = "https://cdn.omegaxyz.com/"
 CATALOG = Path(__file__).resolve().parents[1] / "content/app-gallery.json"
+RESEARCH_PRODUCTS = (
+    ("idealens", "IdeaLens", "https://idea.acemap.cn/", "研究工作台", "Research workspace"),
+    ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home", "旧版归档", "Legacy archive"),
+)
 
 
 def print_art(key):
@@ -18,6 +22,12 @@ def print_art(key):
     elif key == "menu-bar":
         lines = ''.join(f'<path d="M-25 {y} C45 {y},49 {168-i*4},86 {128-i*3} S128 {4+i*4},169 {62+i*3} S210 {172-i*3},252 {112-i*2} S291 {38+i*3},345 {61+i*3}"/>'
                         for i, y in enumerate(range(70, 157, 6)))
+    elif key == "idealens":
+        lines = '<g transform="translate(160 110)">' + ''.join(
+            f'<circle r="{r}"/>' for r in (24, 44, 64, 84, 104)) + '<path d="M57 57l76 76"/></g>'
+    elif key == "deepreport":
+        lines = ''.join(f'<path d="M{48+i*13} {44-i*5}h132l35 35v110H{48+i*13}z"/>'
+                        for i in range(5))
     else:
         lines = '<g transform="rotate(-12 160 110)">'
         for i in range(5):
@@ -27,18 +37,25 @@ def print_art(key):
     return f'<svg class="exhibit-print" aria-hidden="true" viewBox="0 0 320 220" preserveAspectRatio="xMidYMid slice">{lines}</svg>'
 
 
-def gallery_strip(lang):
-    links = []
-    for app in json.loads(CATALOG.read_text(encoding="utf-8")):
-        key = escape(app["key"])
-        links.append(f'<a data-work="{key}" href="/{lang}/apps/#{key}"><img alt="" width="40" height="40" '
-                     f'loading="lazy" decoding="async" src="{CDN}2026/12/app-gallery/{key}-icon.webp">'
-                     f'<span><strong>{escape(app["name"])}</strong><small>{escape(app[lang][0])}</small></span>'
-                     f'{print_art(key)}</a>')
+def gallery_strip(lang, include_apps=True):
+    zh = lang == "zh"
+    def card(key, name, href, icon, platform, caption, external=False):
+        attrs = ' target="_blank" rel="noopener noreferrer"' if external else ""
+        return (f'<a data-work="{escape(key)}" href="{escape(href)}"{attrs}><img alt="" width="40" height="40" '
+                f'loading="lazy" decoding="async" src="{escape(icon)}"><span><strong>{escape(name)}</strong>'
+                f'<small>{platform} · {escape(caption)}</small></span>{print_art(key)}</a>')
+
+    apps = json.loads(CATALOG.read_text(encoding="utf-8")) if include_apps else []
+    links = [card(app["key"], app["name"], f'/{lang}/apps/#{app["key"]}',
+                  CDN + f'2026/12/app-gallery/{app["key"]}-icon.webp', "iOS", app[lang][0]) for app in apps]
+    links.extend(card(key, name, href, f"https://idea.acemap.cn/{key}-favicon.svg", "Web",
+                      label_zh if zh else label_en, external=True)
+                 for key, name, href, label_zh, label_en in RESEARCH_PRODUCTS)
+    gallery = (f'<a class="works-gallery" href="/{lang}/apps/">{"iOS 应用展墙" if zh else "iOS app gallery"} '
+               '<span aria-hidden="true">→</span></a>') if apps else ""
     return (f'<section class="band works-strip" aria-labelledby="home-apps"><div class="section-head">'
-            f'<h2 id="home-apps">{"iOS 应用" if lang == "zh" else "iOS Apps"}</h2>'
-            f'<a class="works-gallery" href="/{lang}/apps/">{"查看展墙" if lang == "zh" else "View gallery"} '
-            f'<span aria-hidden="true">→</span></a></div><div class="works-list">{"".join(links)}</div></section>')
+            f'<h2 id="home-apps">{"产品" if zh else "Products"}</h2>{gallery}</div>'
+            f'<div class="works-list">{"".join(links)}</div></section>')
 
 
 def gallery_body(lang, title):

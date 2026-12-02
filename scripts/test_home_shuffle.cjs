@@ -23,8 +23,21 @@ async function check(browser, lang) {
     const status = page.locator(".home-list-status"), fixture = page.locator("[data-shuffled]");
     await visit();
     const works = page.locator(".works-strip");
-    assert.equal(await works.locator("img").count(), require("../content/app-gallery.json").length);
-    for (const a of await works.locator("a").all()) assert.ok((await a.getAttribute("href")).startsWith("/" + lang + "/apps/"));
+    assert.equal(await works.locator("h2").innerText(), lang === "zh" ? "产品" : "Products");
+    const apps = require("../content/app-gallery.json");
+    assert.equal(await works.locator("img").count(), apps.length + 2);
+    for (const {key} of apps) {
+      const link = works.locator(`[data-work="${key}"]`);
+      assert.equal(await link.getAttribute("href"), "/" + lang + "/apps/#" + key);
+      assert.match(await link.locator("small").innerText(), /^iOS · /);
+    }
+    for (const [key,path] of [["idealens",""],["deepreport","#/original-home"]]) {
+      const link = works.locator(`[data-work="${key}"]`);
+      assert.equal(await link.getAttribute("href"), "https://idea.acemap.cn/" + path);
+      assert.equal(await link.getAttribute("target"), "_blank");
+      assert.equal(await link.locator("img").getAttribute("src"), "https://idea.acemap.cn/" + key + "-favicon.svg");
+    }
+    assert.match(await works.locator('[data-work="deepreport"] small').innerText(), /旧版归档|Legacy archive/);
     assert.ok(await works.evaluate(el => Boolean(el.previousElementSibling?.querySelector(".page-strip"))));
     const archive = new URL(lang + "/archive/", base);
     const html = await (await page.request.get(archive.href)).text();

@@ -84,7 +84,11 @@ async function check(browser, lang, width, js) {
       assert.equal(Number(await group.locator("h2 small").innerText()), await group.locator(".page-card").count());
     }
     const index = await (await page.request.get(new URL(lang + "/search-index.json",base).href)).json();
-    assert.deepEqual(await cards.evaluateAll(as => as.map(a => new URL(a.href).pathname.replace(/index\.html$/, "")).sort()),
+    const about = groups.first().locator('a.page-card[target="_blank"]');
+    assert.equal(await about.getAttribute("href"), "https://cv.omegaxyz.com/");
+    assert.match(await about.getAttribute("rel"), /noopener/);
+    assert.equal(await about.locator("strong").innerText(), lang === "zh" ? "关于我" : "About Me");
+    assert.deepEqual(await page.locator('.page-card:not([target="_blank"])').evaluateAll(as => as.map(a => new URL(a.href).pathname.replace(/index\.html$/, "")).sort()),
       index.filter(r => r.kind === "page").map(r => r.url).sort());
     assert.ok(await groups.last().locator(".page-card").first().evaluate(a =>
       a.classList.contains("page-card-lead") && a.pathname.endsWith("/apps/index.html")));
@@ -142,6 +146,13 @@ async function check(browser, lang, width, js) {
     await page.goto(new URL(lang + "/", base).href);
     const links = page.locator(".page-strip .page-link");
     await checkCardBackdrops(links);
+    assert.deepEqual(await links.evaluateAll(as => as.map(a =>
+      a.hostname === location.hostname ? a.pathname.split("/")[2] : a.hostname)),
+      ["friends","webhistory","makefriends","comment","article-graph","archive","apps","privacy","cv.omegaxyz.com"]);
+    assert.ok(await page.locator(".works-list a").evaluateAll(as => as.every(a => {
+      const r = a.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && a.querySelector("small").scrollWidth <= a.querySelector("small").clientWidth;
+    })));
     assert.equal(await links.locator('img').count(), 0);
     assert.deepEqual(errors, []);
     console.log("App gallery:", lang, width, js ? "interactive" : "no JavaScript", "OK");
