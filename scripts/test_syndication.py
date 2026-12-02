@@ -12,6 +12,20 @@ import syndication as s
 
 
 class Syndication(unittest.TestCase):
+    def test_old_feed_aliases_are_safe_to_serve_as_html(self):
+        title = "Contact editor@example.org"
+        channel = ET.Element("title")
+        channel.text = title
+        xml = s.feed_xml(channel)
+        self.assertEqual(ET.fromstring(xml).text, title)
+        self.assertNotIn("@", xml)
+        comment = {"id": 9, "date": "2018-04-01", "content_zh": "<p>Hello reader@example.com</p>"}
+        feed = s.archived_comment_feed([{"title_zh": "Post", "url": "post/", "comments": [comment]}], "https://site.test")
+        item = ET.fromstring(feed).find("./channel/item")
+        self.assertEqual(item.findtext("description"), "Hello [邮箱已省略]")
+        self.assertEqual(item.findtext("link"), "https://site.test/zh/post/#comment-9")
+        self.assertIn("reader@example.com", comment["content_zh"])
+
     def test_legacy_body(self):
         body = s.markdown_body(r'''First paragraph
 

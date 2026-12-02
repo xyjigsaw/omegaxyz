@@ -127,6 +127,13 @@ def record(entry, lang, url, body, previous, now, sections=()):
     return doc, (key, [digest, updated.isoformat()]), (updated, published, url, title, summary)
 
 
+def feed_xml(root):
+    # Pages serves the historical directory aliases as text/html. Keep Cloudflare
+    # from appending an email decoder after the closing RSS/Atom element.
+    body = ET.tostring(root, encoding="unicode").replace("@", "&#64;")
+    return '<?xml version="1.0" encoding="utf-8"?>\n<!--email_off-->\n' + body + '\n<!--/email_off-->\n'
+
+
 def feeds(rows, lang, origin):
     home = f"{origin}/{lang}/"
     title = "OmegaXYZ · " + ("文章与页面" if lang == "zh" else "Posts and pages")
@@ -161,7 +168,7 @@ def feeds(rows, lang, origin):
         ET.SubElement(item, "link", rel="alternate", type="text/markdown", href=url+"index.md")
     def serialize(root):
         ET.indent(root)
-        return ET.tostring(root, encoding="utf-8", xml_declaration=True).decode() + "\n"
+        return feed_xml(root)
     return {"rss.xml": serialize(rss), "atom.xml": serialize(atom)}
 
 
@@ -176,7 +183,8 @@ def archived_comment_feed(entries, origin):
         item = ET.SubElement(channel, "item")
         link = f'{origin}/zh/{e["url"].strip("/")}/#comment-{c["id"]}'
         text = BeautifulSoup("<div>" + c["content_zh"] + "</div>", "html.parser").get_text(" ", strip=True)
+        text = re.sub(r"[\w.!%+~-]+@[\w.-]+\.[a-zA-Z]{2,}", "[邮箱已省略]", text)
         for name, value in (("title", e["title_zh"]), ("link", link), ("guid", link),
                             ("pubDate", format_datetime(timestamp(c["date"]), usegmt=True)), ("description", text)):
             ET.SubElement(item, name).text = value
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True).decode() + "\n"
+    return feed_xml(root)
