@@ -46,7 +46,10 @@ async function checkScreenshots(page, lang) {
   await overlay.getByRole("button").click();
   await state(overlay, "ready");
   assert.equal(await overlay.getByRole("status").innerText(), "");
+  // Escape hides a dialog before the queued close event finishes restoring focus.
+  await dialog.evaluate(d => d.addEventListener("close", () => { d.dataset.testClosed = "true"; }, {once:true}));
   await page.keyboard.press("Escape");
+  await page.locator(".shot-dialog[data-test-closed]").waitFor({state:"attached"});
   await dialog.waitFor({state: "hidden"});
   assert.equal(await screen.evaluate(el => el === document.activeElement), true);
 }
