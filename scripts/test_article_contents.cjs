@@ -71,7 +71,38 @@ async function check(browser, lang, width, colorScheme) {
       }
     };
     await checkPlacement(width <= 980);
+    const wrapped = lang === "zh" ? "跨语言长标题的章节导航与相似文章排版".repeat(4)
+      : "Understanding a Very Long Heading With " + "ContinuousIdentifier".repeat(5);
+    const relatedFit = await related.locator("li > a").first().evaluate((a, sample) => {
+      const title = a.querySelector(".related-title"), original = title.textContent;
+      title.textContent = sample;
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const lines = [...range.getClientRects()], rank = a.querySelector(".related-rank").getBoundingClientRect();
+      const date = a.querySelector("time").getBoundingClientRect(), right = a.getBoundingClientRect().right;
+      const fits = lines.length > 1 && lines.every(r => r.left > rank.right && r.right <= right + 1
+        && Math.abs(r.left - date.left) < 1) && date.top >= lines.at(-1).bottom - 1;
+      title.textContent = original;
+      return fits;
+    }, wrapped);
+    assert.ok(relatedFit, "Every recommendation line must align with its date and clear its rank");
     if (width > 980) {
+      const parent = p.locator(".sidebar .toc-parent").first(), summary = parent.locator("summary");
+      const original = await summary.textContent();
+      await summary.evaluate((s, sample) => { s.textContent = sample; }, wrapped);
+      assert.ok(await summary.evaluate(s => {
+        const range = document.createRange(); range.selectNodeContents(s);
+        const lines = [...range.getClientRects()];
+        const jump = s.closest("li").querySelector(".toc-section-link").getBoundingClientRect();
+        return lines.length > 1 && lines.every(r => r.right <= jump.left + 1 && Math.abs(r.left - lines[0].left) < 1);
+      }), "Wrapped section names must not overlap the jump control");
+      await summary.evaluate((s, name) => { s.textContent = name; }, original);
+      await summary.focus();
+      await p.keyboard.press("Enter");
+      assert.ok(await parent.locator("ol a").first().isVisible());
+      const jump = parent.locator(".toc-section-link"), target = await jump.getAttribute("href");
+      await jump.click();
+      assert.equal(new URL(p.url()).hash, new URL(target, p.url()).hash);
       await wide.click();
       assert(await p.locator(".layout.article-wide").count());
       assert(await p.locator("[data-toc]").isVisible());

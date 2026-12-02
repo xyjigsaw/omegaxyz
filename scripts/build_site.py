@@ -138,7 +138,7 @@ I18N = {
         "pinned": "置顶",
         "pinned_first": "置顶优先",
         "toc": "目录",
-        "related": "相似推荐",
+        "related": "相似文章",
         "all_posts": "全部文章",
         "all_pages": "全部页面",
         "language": "English",
@@ -193,7 +193,7 @@ I18N = {
         "pinned": "Pinned",
         "pinned_first": "Pinned first",
         "toc": "Contents",
-        "related": "Related",
+        "related": "Related articles",
         "all_posts": "All Posts",
         "all_pages": "All Pages",
         "language": "中文",
@@ -1437,7 +1437,7 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
         f'\n  <link rel="stylesheet" href="{katex}">'
     ) if article_assets else ""
     body_assets = ARTICLE_ASSETS if article_assets else ""
-    version = "20261127-graph-day1" if feature == "article-graph" else ASSET_VERSION
+    version = {"article-graph": "20261127-graph-day1", "article-contents": "20261202-reading-rail"}.get(feature, ASSET_VERSION)
     feature_css = f'<link rel="stylesheet" href="/assets/{feature}.css?v={version}">' if feature else ""
     feature_js = f'<script type="module" src="/assets/{feature}.js?v={version}"></script>' if feature else ""
     reader_head = '<link rel="alternate" type="text/markdown" href="index.md">' if markdown_kind else ""
@@ -1798,13 +1798,13 @@ def render_related_posts(entry, site, lang, current):
     if "_related" not in site:
         site["_related"] = related_index(site["entries"])
     items = []
-    for candidate in site["_related"][entry["url"]]:
+    for rank, candidate in enumerate(site["_related"][entry["url"]], start=1):
         href = rel_url(current, path_to_file(entry_path(candidate, lang)))
+        day = esc(date_only(candidate["date"]))
         items.append(
-            '<li>'
-            f'<a href="{href}">{esc(candidate[f"title_{lang}"])}</a>'
-            f'<span>{esc(date_only(candidate["date"]))}</span>'
-            '</li>'
+            f'<li><a href="{href}"><span class="related-rank" aria-hidden="true">{rank:02d}</span>'
+            f'<span class="related-title">{esc(candidate[f"title_{lang}"])}</span>'
+            f'<time datetime="{day}">{day}</time></a></li>'
         )
     if not items:
         return ""
@@ -1913,7 +1913,7 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
     if not is_privacy_page:
         sidebar_html = f"""
       <aside class="sidebar">
-        <section class="side-box"><h2>{esc(I18N[lang]['toc'])}</h2><nav data-toc></nav></section>
+        <section class="side-box"><h2>{esc(I18N[lang]['toc'])}</h2><nav data-toc aria-label="{esc(I18N[lang]['toc'])}"></nav></section>
         {related}
       </aside>"""
     body = f"""
