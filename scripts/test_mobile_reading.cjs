@@ -124,6 +124,52 @@ async function browseAndSearch(browser, lang, js) {
   } finally { await page.close(); }
 }
 
+async function homeSearch(browser, lang, width, height) {
+  const p = await pageFor(browser, {viewport:{width,height}, isMobile:true, hasTouch:true});
+  try {
+    await p.goto(new URL(lang + "/", base).href);
+    const form = p.locator(".home-search"), input = form.locator("input"), list = form.locator("[data-search-results]");
+    const initial = await input.boundingBox();
+    await input.tap();
+    await input.fill("Python");
+    const first = list.locator("a").first();
+    await first.waitFor();
+    const fits = () => p.evaluate(() => {
+      const form = document.querySelector(".home-search"), list = form.querySelector("[data-search-results]");
+      const f = form.getBoundingClientRect(), r = list.getBoundingClientRect(), vv = window.visualViewport;
+      const top = Math.max(vv.offsetTop, document.querySelector(".site-header").getBoundingClientRect().bottom);
+      return f.top >= top - 1 && f.top < top + 12 && r.top >= form.querySelector("input").getBoundingClientRect().bottom &&
+        r.height > 40 && r.bottom <= vv.offsetTop + vv.height &&
+        [r.top+5, r.bottom-5].every(y => list.contains(document.elementFromPoint(r.left + 24, y)));
+    });
+    assert.ok(await fits(), "Search must be above home content and immediately below navigation");
+    await p.evaluate(() => window.scrollTo({top:350,behavior:"instant"}));
+    assert.ok(await fits(), "Page scroll must not slide results behind the header");
+    // Mobile keyboards reduce the visual viewport without necessarily resizing the layout viewport.
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", {configurable:true, value:290});
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    assert.ok(await fits(), "Results stay in the visible area above the keyboard");
+    await list.evaluate(el => { el.scrollTop = 150; });
+    assert.ok(await list.evaluate(el => el.scrollTop > 0));
+    await p.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+      window.scrollTo({top:0,behavior:"instant"});
+    });
+    await p.touchscreen.tap(2, 110);
+    assert.ok(await list.isHidden());
+    assert.equal(await input.inputValue(), "Python");
+    assert.ok(Math.abs((await input.boundingBox()).y - initial.y) < 2);
+    await input.tap();
+    await first.waitFor();
+    const dest = await first.getAttribute("href");
+    await first.tap();
+    await p.waitForURL(new URL(dest,base).href);
+  } finally { await p.close(); }
+}
+
 async function postHeader(browser, lang, viewport, screen, scale, touch, compact) {
   const p = await pageFor(browser, {viewport, screen, deviceScaleFactor:scale, isMobile:touch, hasTouch:touch});
   try {
@@ -156,6 +202,8 @@ async function postHeader(browser, lang, viewport, screen, scale, touch, compact
   const b = await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {
     for (const lang of ["zh","en"]) await browseAndSearch(b, lang, true);
+    for (const [lang,w,h] of [["zh",390,844],["en",844,390],["zh",669,951],["en",951,669]])
+      await homeSearch(b,lang,w,h);
     await browseAndSearch(b, "en", false);
     const v = (width,height) => ({width,height});
     await postHeader(b,"en",v(951,490),v(951,669),3,true,true);

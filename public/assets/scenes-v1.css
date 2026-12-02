@@ -61,7 +61,7 @@ canvas.plate-canvas { display: block; width: 100%; height: 100%; }
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .omega-copy .home-search input {
-    background: linear-gradient(115deg, color-mix(in srgb, var(--panel) 70%, transparent), color-mix(in srgb, var(--panel) 40%, transparent));
+    background: linear-gradient(115deg, color-mix(in srgb, var(--panel) var(--search-glass-start, 70%), transparent), color-mix(in srgb, var(--panel) var(--search-glass-end, 40%), transparent));
     -webkit-backdrop-filter: blur(12px) saturate(115%); backdrop-filter: blur(12px) saturate(115%);
     box-shadow: inset 0 1px 0 #ffffff25, 0 3px 12px #091d2710;
   }
@@ -70,7 +70,7 @@ canvas.plate-canvas { display: block; width: 100%; height: 100%; }
   }
   .omega-copy .home-search .search-results:not(:empty) {
     --result-surface: transparent;
-    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    background: color-mix(in srgb, var(--panel) var(--search-glass-results, 80%), transparent);
     -webkit-backdrop-filter: blur(16px) saturate(115%); backdrop-filter: blur(16px) saturate(115%);
   }
 }
@@ -87,6 +87,22 @@ canvas.plate-canvas { display: block; width: 100%; height: 100%; }
 }
 .omega-copy .search-results[hidden] { display: none; }
 .omega-hero:focus-within { z-index: 2; }
+.omega-hero[data-search-docked] {
+  z-index: 3; --search-glass-start: 98%; --search-glass-end: 95%; --search-glass-results: 97%;
+}
+.omega-hero[data-search-docked] .omega-copy {
+  position: fixed; inset: var(--search-top) max(var(--page-inset), env(safe-area-inset-right)) auto max(var(--page-inset), env(safe-area-inset-left));
+  width: auto; transform: none;
+}
+.omega-hero[data-search-docked] .word-cycle { display: none; }
+.omega-hero[data-search-docked] .home-search {
+  display: flex; flex-direction: column; width: 100%; max-height: var(--search-room);
+}
+.omega-hero[data-search-docked] input { flex: none; font-size: 16px; }
+.omega-hero[data-search-docked] .search-results:not(:empty) {
+  position: static; min-height: 0; max-height: 400px; overscroll-behavior-y: contain;
+}
+body:has(.omega-hero[data-search-docked]) .to-top { visibility: hidden; }
 
 .home-edition .stats-row {
   display: flex; flex-wrap: wrap; justify-content: center; margin: 0 var(--page-inset);

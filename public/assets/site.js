@@ -776,20 +776,56 @@
       render();
     };
     if (search.classList.contains("home-search")) {
+      const hero = search.closest(".omega-hero");
+      const header = document.querySelector(".site-header");
+      const compact = matchMedia("(pointer: coarse) and (max-width: 700px), (pointer: coarse) and (max-width: 980px) and (max-height: 680px)");
+      const viewport = window.visualViewport;
+      let docked = false;
+      const fit = () => {
+        const viewTop = viewport?.offsetTop || 0;
+        const top = Math.max(viewTop, header?.getBoundingClientRect().bottom || 0) + 6;
+        hero.style.setProperty("--search-top", top + "px");
+        hero.style.setProperty("--search-room", Math.max(0, viewTop + (viewport?.height ?? innerHeight) - top - 8) + "px");
+      };
+      const dock = (active) => {
+        if (!hero || docked === active) return;
+        docked = active;
+        hero.toggleAttribute("data-search-docked", active);
+        if (active) {
+          fit();
+          window.addEventListener("resize", fit);
+          viewport?.addEventListener("resize", fit);
+          viewport?.addEventListener("scroll", fit);
+        } else {
+          window.removeEventListener("resize", fit);
+          viewport?.removeEventListener("resize", fit);
+          viewport?.removeEventListener("scroll", fit);
+          hero.style.removeProperty("--search-top");
+          hero.style.removeProperty("--search-room");
+        }
+      };
+      const syncDock = () => dock(compact.matches && !results.hidden && Boolean(input.value.trim()));
+      let tappingInput = false;
+      const close = () => { tappingInput = false; results.hidden = true; dock(false); };
       const outside = (event) => {
-        if (!search.contains(event.target)) results.hidden = true;
+        if (!search.contains(event.target)) close();
       };
       document.addEventListener("pointerdown", outside);
       document.addEventListener("focusin", outside);
-      const open = () => { results.hidden = false; };
-      search.addEventListener("focusin", open);
-      search.addEventListener("pointerdown", open);
+      compact.addEventListener("change", syncDock);
+      window.addEventListener("pagehide", close);
+      const open = () => { results.hidden = false; syncDock(); };
+      // Moving the field during a tap can deliver the release to a result at the old position.
+      input.addEventListener("pointerdown", () => { tappingInput = true; });
+      input.addEventListener("pointercancel", () => { tappingInput = false; });
+      input.addEventListener("click", () => { tappingInput = false; open(); });
+      search.addEventListener("focusin", () => { if (!tappingInput) open(); });
       input.addEventListener("input", open);
       search.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
         input.focus();
-        results.hidden = true;
+        close();
       });
     }
     more.addEventListener("click", () => state === "error" ? loadIndex() : appendMatches(true));
