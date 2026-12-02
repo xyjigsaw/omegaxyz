@@ -7,12 +7,16 @@ from pathlib import Path
 CDN = "https://cdn.omegaxyz.com/"
 CATALOG = Path(__file__).resolve().parents[1] / "content/app-gallery.json"
 RESEARCH_PRODUCTS = (
-    ("idealens", "IdeaLens", "https://idea.acemap.cn/", "2026/12/01/idealens-from-connections-to-evidence/",
+    ("idealens", "IdeaLens", "https://idea.acemap.cn/", "https://idea.acemap.cn/idealens-favicon.svg",
+     "2026/12/01/idealens-from-connections-to-evidence/",
      "浏览论文图谱，对比研究方法",
      "Map papers and compare methods"),
-    ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home", "2026/05/29/deepreport-ai-assisted-idea-generation/",
+    ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home", "https://idea.acemap.cn/deepreport-favicon.svg",
+     "2026/05/29/deepreport-ai-assisted-idea-generation/",
      "旧版归档：从概念关联找选题",
      "Legacy archive: Find ideas in concept links"),
+    ("acemap", "Acemap", "https://acemap.info/", "https://acemap.info/Acemap/logo.mini.svg", None,
+     "学术知识图谱 · 项目参与者", "Academic graph · Project contributor"),
 )
 
 
@@ -32,6 +36,10 @@ def print_art(key):
     elif key == "deepreport":
         lines = ''.join(f'<path d="M{48+i*13} {44-i*5}h132l35 35v110H{48+i*13}z"/>'
                         for i in range(5))
+    elif key == "acemap":
+        points = ((55, 105), (125, 45), (154, 116), (212, 70), (248, 162), (100, 183))
+        lines = '<path d="M55 105l70-60 29 71 58-46 36 92-94-46-54 67-45-78 99 11"/>'
+        lines += ''.join(f'<circle cx="{x}" cy="{y}" r="6" fill="currentColor"/>' for x, y in points)
     else:
         lines = '<g transform="rotate(-12 160 110)">'
         for i in range(5):
@@ -52,8 +60,8 @@ def products(lang, include_apps):
             yield dict(key=key, name=app["name"], home=f"/{lang}/apps/#{key}", direct=app_store_url(app, lang),
                        icon=CDN + f"2026/12/app-gallery/{key}-icon.webp", platform="iOS",
                        caption=app[lang][0], story=app["story"])
-    for key, name, url, story, zh, en in RESEARCH_PRODUCTS:
-        yield dict(key=key, name=name, home=url, direct=url, icon=f"https://idea.acemap.cn/{key}-favicon.svg",
+    for key, name, url, icon, story, zh, en in RESEARCH_PRODUCTS:
+        yield dict(key=key, name=name, home=url, direct=url, icon=icon,
                    platform="Web", caption=zh if lang == "zh" else en, story=story)
 
 
@@ -63,7 +71,7 @@ def product_shortcuts(site, lang):
     templates = []
     for p in products(lang, "apps" in routes):
         story = ""
-        if p["story"].strip("/") in routes:
+        if p["story"] and p["story"].strip("/") in routes:
             story = f'<a href="/{lang}/{escape(p["story"])}">{"阅读介绍" if zh else "Read introduction"}</a>'
         action = ("打开旧版归档" if zh else "Open legacy archive") if p["key"] == "deepreport" else (
             "App Store" if p["platform"] == "iOS" else ("打开产品" if zh else "Open product"))

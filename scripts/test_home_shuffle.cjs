@@ -25,7 +25,7 @@ async function check(browser, lang) {
     const works = page.locator(".works-strip");
     assert.equal(await works.locator("h2").innerText(), lang === "zh" ? "产品" : "Products");
     const apps = require("../content/app-gallery.json");
-    assert.equal(await works.locator("img").count(), apps.length + 2);
+    assert.equal(await works.locator("img").count(), apps.length + 3);
     for (const {key} of apps) {
       const link = works.locator(`[data-work="${key}"]`);
       assert.equal(await link.getAttribute("href"), "/" + lang + "/apps/#" + key);
@@ -38,6 +38,11 @@ async function check(browser, lang) {
       assert.equal(await link.locator("img").getAttribute("src"), "https://idea.acemap.cn/" + key + "-favicon.svg");
     }
     assert.match(await works.locator('[data-work="deepreport"] small').innerText(), /旧版归档|Legacy archive/);
+    const acemap = works.locator('[data-work="acemap"]');
+    assert.equal(await acemap.getAttribute("href"), "https://acemap.info/");
+    assert.equal(await acemap.getAttribute("target"), "_blank");
+    assert.equal(await acemap.locator("img").getAttribute("src"), "https://acemap.info/Acemap/logo.mini.svg");
+    assert.match(await acemap.locator("small").innerText(), lang === "zh" ? /项目参与者/ : /Project contributor/);
     assert.ok(await works.evaluate(el => Boolean(el.previousElementSibling?.querySelector(".page-strip"))));
     const archive = new URL(lang + "/archive/", base);
     const html = await (await page.request.get(archive.href)).text();

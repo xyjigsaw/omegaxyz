@@ -38,9 +38,13 @@ async function check(browser, lang, width) {
     await p.locator('[data-search-kind="all"]').click();
     assert.deepEqual(await results.evaluateAll(as=>as.map(a=>a.getAttribute("href"))),ordinary);
     for (const [term, expected] of [["IOS",false],["deep",false],["DeepReport demo",false],["deep report",true],
-                                    ["iDevTools",true],["Civ Globe",true],["Menu Bar",true],["",false]]) {
+                                    ["iDevTools",true],["Civ Globe",true],["Menu Bar",true],["acemap",true],["",false]]) {
       await input.fill(term);
       assert.equal(await shortcut.count(),Number(expected),term);
+      if (term==="acemap") {
+        assert.equal(await shortcut.locator("a").count(),1);
+        assert.equal(await shortcut.locator("a").getAttribute("href"),"https://acemap.info/");
+      }
       if (term==="deep report") assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/#/original-home");
       if (term==="Menu Bar") assert.ok((await shortcut.locator("a").first().getAttribute("href")).startsWith("https://apps.apple.com/"+(lang==="zh"?"cn":"us")+"/"));
     }
