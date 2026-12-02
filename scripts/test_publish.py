@@ -89,6 +89,14 @@ class Publishing(unittest.TestCase):
         self.assertEqual((image["href"], image["target"]), (site.CDN + "/2018/01/photo.jpg", "_blank"))
         self.assertEqual((email["href"], email["target"]), (mail, "_BLANK"))
 
+    def test_migrated_media_keeps_resolution_and_query(self):
+        for suffix in (".png", "-300x150.png"):
+            for prefix in ("http://120.26.77.114/wp-content/uploads", "/wp-content/uploads", site.CDN):
+                self.assertEqual(site.asset_url(f"{prefix}/2017/08/混淆矩阵{suffix}?v=2#view"),
+                                 f"{site.CDN}/2017/08/confusion-matrix{suffix}?v=2#view")
+        external = "https://another.example/wp-content/uploads/2017/08/混淆矩阵.png"
+        self.assertEqual(site.asset_url(external), external)
+
     def test_invalid_primary_leaves_last_build_in_place(self):
         self.out.mkdir()
         stamp = self.out / "index.html"

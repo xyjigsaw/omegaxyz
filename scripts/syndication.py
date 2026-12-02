@@ -163,3 +163,20 @@ def feeds(rows, lang, origin):
         ET.indent(root)
         return ET.tostring(root, encoding="utf-8", xml_declaration=True).decode() + "\n"
     return {"rss.xml": serialize(rss), "atom.xml": serialize(atom)}
+
+
+def archived_comment_feed(entries, origin):
+    root = ET.Element("rss", version="2.0")
+    channel = ET.SubElement(root, "channel")
+    for name, value in (("title", "OmegaXYZ · 归档评论"), ("link", origin + "/zh/"),
+                        ("description", "已公开的 WordPress 归档评论，不含 GitHub Discussions。")):
+        ET.SubElement(channel, name).text = value
+    rows = ((c, e) for e in entries for c in e["comments"])
+    for c, e in sorted(rows, key=lambda row: (row[0]["date"], row[0]["id"]), reverse=True)[:LIMIT]:
+        item = ET.SubElement(channel, "item")
+        link = f'{origin}/zh/{e["url"].strip("/")}/#comment-{c["id"]}'
+        text = BeautifulSoup("<div>" + c["content_zh"] + "</div>", "html.parser").get_text(" ", strip=True)
+        for name, value in (("title", e["title_zh"]), ("link", link), ("guid", link),
+                            ("pubDate", format_datetime(timestamp(c["date"]), usegmt=True)), ("description", text)):
+            ET.SubElement(item, name).text = value
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True).decode() + "\n"

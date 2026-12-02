@@ -10,7 +10,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote, unquote, urljoin, urlparse
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 from article_graph import build_graph
 from app_gallery import gallery_body, gallery_strip
@@ -27,7 +27,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-browse-reader"
+ASSET_VERSION = "20261202-legacy-routes"
 SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
@@ -57,6 +57,12 @@ EXCLUDE_PAGE_SLUGS = {
     "ai-ml-navigator", "web-running", "js_game", "regular_expression",
     "caculator", "onlinetools", "lab", "hello-world", "acknowledgement",
     "hexconvert", "resource", "resource_software",
+}
+RETIRED_LINKS = {
+    "/idaily/": "2017/06/15/javascriptrunningtime/",
+    "/resource/resource_software/": "2017/08/03/releasespacewindows/",
+    "/mypage/wallpaper/": "2017/08/27/bingwallpaper/",
+    "/onlinetools/regular_expression/": "2017/12/07/html_re/",
 }
 PAGE_TITLE_EN_OVERRIDE = {
     "makefriends": "Friend Link Application",
@@ -858,9 +864,18 @@ def esc(value):
 
 def asset_url(value):
     parsed = urlparse(value or "")
-    if parsed.netloc.lower() in SOURCE_HOSTS and parsed.path.startswith("/wp-content/uploads/"):
-        return CDN + parsed.path.removeprefix("/wp-content/uploads")
-    return value or ""
+    path = parsed.path
+    if parsed.netloc.lower() in SOURCE_HOSTS | {"120.26.77.114", ""} and path.startswith("/wp-content/uploads/"):
+        path = path.removeprefix("/wp-content/uploads")
+    elif parsed.netloc.lower() != "cdn.omegaxyz.com":
+        return value or ""
+    for suffix in (".png", "-300x150.png"):
+        if unquote(path) == "/2017/08/混淆矩阵" + suffix:
+            path = "/2017/08/confusion-matrix" + suffix
+            break
+    if parsed.netloc.lower() == "cdn.omegaxyz.com" and path == parsed.path:
+        return value
+    return CDN + path + ("?" + parsed.query if parsed.query else "") + ("#" + parsed.fragment if parsed.fragment else "")
 
 
 def term_label(term, lang):
@@ -912,6 +927,8 @@ def build_legacy_map(site):
     for entry in site["entries"]:
         path = normalize_legacy_path(entry["url"])
         legacy[path] = {"zh": entry_path(entry, "zh"), "en": entry_path(entry, "en")}
+        if not entry.get("_authored") and entry.get("id"):
+            legacy[f"?p={entry['id']}"] = legacy[path]
     terms_by_kind = {"category": {}, "tag": {}}
     for entry in site["entries"]:
         for kind, key in (("category", "categories"), ("tag", "tags")):
@@ -947,8 +964,6 @@ def internal_target(value, lang, legacy):
         return CDN + "/" + parsed.path.lstrip("/").removeprefix("wp-content/uploads/")
     if path in legacy:
         return legacy[path][target_lang]
-    if path.startswith(("wp-admin/", "wp-login.php", "feed/", "comments/")):
-        return f"{target_lang}/"
     return ""
 
 
@@ -958,6 +973,29 @@ def rewrite_url(value, lang, current_file, legacy):
         return "#"
     if cleaned != value and urlparse(cleaned if not cleaned.startswith("//") else "https:" + cleaned).scheme in ("http", "https"):
         value = cleaned
+    parsed = urlparse(value)
+    media = asset_url(value)
+    if media != value:
+        return media
+    if parsed.netloc.lower() in SOURCE_HOSTS or (not parsed.netloc and not parsed.scheme):
+        retired = parsed.path.rstrip("/") + "/"
+        if retired in RETIRED_LINKS:
+            return rel_url(current_file, path_to_file(retired.strip("/")))
+        if parsed.path in ("", "/", "/index.php") and parsed.query:
+            pairs = parse_qsl(parsed.query, keep_blank_values=True)
+            params = dict(pairs)
+            source = next((k for k in ("p", "page_id") if k in params), None)
+            lang_target = "en" if parsed.netloc.lower() == "en.omegaxyz.com" else lang
+            item = legacy.get("?p=" + params.get(source, ""))
+            if item or (not source and "s" in params):
+                target = item[lang_target] if item else f"{lang_target}/search/"
+                remaining = [(k if k != "s" else "q", v) for k, v in pairs if k != source]
+                return (rel_url(current_file, path_to_file(target)) + ("?" + urlencode(remaining) if remaining else "")
+                        + ("#" + parsed.fragment if parsed.fragment else ""))
+            if source:
+                return value
+        if parsed.path.rstrip("/") in ("/feed", "/feed/rss2", "/comments/feed"):
+            return "/comments/rss.xml" if parsed.path.startswith("/comments/") else f"/{lang}/rss.xml"
     target = internal_target(value, lang, legacy)
     if not target:
         return value
@@ -1198,9 +1236,9 @@ def strip_tags(markup):
 
 def first_image(entry):
     if entry.get("thumbnail"):
-        return entry["thumbnail"]
+        return asset_url(entry["thumbnail"])
     match = re.search(r'<img[^>]+src=(["\'])(.*?)\1', entry.get("content_zh", ""), flags=re.I)
-    return match.group(2) if match else ""
+    return asset_url(match.group(2)) if match else ""
 
 
 def short_text(value, length=92):
@@ -2599,19 +2637,27 @@ def render_search(site, lang):
     write(current, layout(current, lang, I18N[lang]["search"], body, desc, f"{'en' if lang == 'zh' else 'zh'}/search/"))
 
 
-def render_legacy_signal(entry, target):
+def render_legacy_comments(entry, target):
     # A meta refresh drops WordPress comment fragments. With scripts disabled,
     # the old URL still has the real archived comments for native fragment navigation.
     current = path_to_file(entry["url"])
     href = rel_url(current, path_to_file(target))
+    title = esc(entry["title_zh"])
+    signal = entry["url"].strip("/") == "comment"
     write(current, f'''<!doctype html><html lang="zh"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="robots" content="noindex,follow"><link rel="canonical" href="{esc(site_url_for_file(path_to_file(target)))}">
-      <title>信号 · OmegaXYZ</title><script>location.replace({json.dumps(href)}+location.hash)</script>
+      <title>{title} · OmegaXYZ</title><script>{legacy_navigation(href)}</script>
       <link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
       <link rel="stylesheet" href="/assets/signal.css?v={ASSET_VERSION}"></head>
-      <body><main class="wrap signal-page"><h1>信号</h1><a href="{esc(href)}">前往新版信号页</a>
-      <noscript>{render_comments(entry, "zh", group_threads=True)}</noscript></main></body></html>''')
+      <body><main class="wrap{' signal-page' if signal else ''}"><h1>{title}</h1><a href="{esc(href)}">前往新版页面</a>
+      <noscript>{render_comments(entry, "zh", group_threads=signal)}</noscript></main></body></html>''')
+
+
+def legacy_navigation(href):
+    return ('{const u=new URL(' + json.dumps(href) + ',location.href);u.search=location.search;'
+            'const id=u.searchParams.get("replytocom");u.hash=location.hash||(/^\\d+$/.test(id)?"comment-"+id:"");'
+            'if(id)u.searchParams.delete("replytocom");location.replace(u.href)}')
 
 
 def render_redirect(path, target):
@@ -2620,8 +2666,8 @@ def render_redirect(path, target):
     href = rel_url(file, target_file)
     markup = (
         '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
-        f'{ADSENSE_SCRIPT}'
-        f'<meta http-equiv="refresh" content="0; url={href}">'
+        f'<script>{legacy_navigation(href)}</script>'
+        f'<noscript><meta http-equiv="refresh" content="0; url={href}"></noscript>'
         f'<link rel="canonical" href="{href}">'
         '</head><body></body></html>'
     )
@@ -2675,6 +2721,13 @@ def render_404(site):
 <html lang="zh" data-not-found>
 <head>
   <meta charset="utf-8">
+  <script>
+    if (location.pathname.startsWith("/wp-content/uploads/")) {{
+      location.replace("{CDN}/"+location.pathname.slice("/wp-content/uploads/".length)+location.search+location.hash);
+    }} else if (location.pathname==="/index.php" && location.search) {{
+      location.replace("/"+location.search+location.hash);
+    }}
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://cdn.omegaxyz.com">
   <link rel="preconnect" href="https://cv.omegaxyz.com">
@@ -2723,17 +2776,25 @@ def render_404(site):
 """)
 
 
-def render_root_redirect():
+def render_root_redirect(legacy):
     canonical = SITE_URL.rstrip("/") + "/zh/"
+    ids = {k[3:]: v["zh"].removeprefix("zh/") for k, v in legacy.items() if k.startswith("?p=")}
+    encoded_ids = json.dumps(ids, separators=(",", ":")).replace("<", "\\u003c")
     write(OUT / "index.html", (
         '<!doctype html><html lang="zh"><head><meta charset="utf-8">'
-        f'{ADSENSE_SCRIPT}'
         '<title>OmegaXYZ</title>'
         f'<link rel="canonical" href="{canonical}">'
-        '<meta http-equiv="refresh" content="0; url=zh/">'
+        '<noscript><meta http-equiv="refresh" content="0; url=zh/"></noscript>'
         '<script>(function(){var l;try{l=localStorage.getItem("lang")}catch(e){}'
         'if(l!=="zh"&&l!=="en")l=String(navigator.language||"").toLowerCase().indexOf("en")===0?"en":"zh";'
-        'location.replace(l+"/");})();</script>'
+        f'const ids={encoded_ids};'
+        'const p=new URLSearchParams(location.search),id=p.get("p")||p.get("page_id"),feed=p.get("feed");'
+        'let path="/"+l+"/";if(id){path=Object.hasOwn(ids,id)?path+ids[id]:"/404.html";p.delete("p");p.delete("page_id")}'
+        'else if(p.has("s")){path+="search/";p.set("q",p.get("s"));p.delete("s")}'
+        'else if(["rss","rss2","atom","comments-rss2"].includes(feed)){'
+        'path=feed==="comments-rss2"?"/comments/rss.xml":path+(feed==="atom"?"atom.xml":"rss.xml");p.delete("feed")}'
+        'const reply=p.get("replytocom"),hash=location.hash||(/^\\d+$/.test(reply)?"#comment-"+reply:"");'
+        'p.delete("replytocom");location.replace(path+(p.size?"?"+p:"")+hash);})();</script>'
         '</head><body></body></html>'
     ))
 
@@ -2747,7 +2808,7 @@ def main():
         render_pages_index(site, lang)
         render_terms(site, lang)
         render_search(site, lang)
-    render_root_redirect()
+    render_root_redirect(legacy)
     state_file = ROOT / "data/feed-state.json"
     previous = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
     state, rows = {}, {"zh": [], "en": []}
@@ -2773,14 +2834,29 @@ def main():
                 write(current.with_name("index.md"), doc)
                 state[key] = stamp
                 rows[lang].append(row)
-        if entry["url"].strip("/") == "comment":
-            render_legacy_signal(entry, entry_path(entry, "zh"))
+        if entry["comments"]:
+            render_legacy_comments(entry, entry_path(entry, "zh"))
         else:
             render_redirect(entry["url"], entry_path(entry, "zh"))
     for lang in ("zh", "en"):
         render_archive(site, lang)
         for name, xml in syndication.feeds(rows[lang], lang, SITE_URL).items():
             write(OUT / lang / name, xml)
+            if lang == "zh":
+                aliases = ("feed", "feed/rss2") if name == "rss.xml" else ("feed/atom",)
+                for alias in aliases:
+                    write(OUT / alias / "index.html", xml)
+    comments_xml = syndication.archived_comment_feed(site["entries"], SITE_URL)
+    write(OUT / "comments/rss.xml", comments_xml)
+    write(OUT / "comments/feed/index.html", comments_xml)
+    for old, article in RETIRED_LINKS.items():
+        write(path_to_file(old.strip("/")), '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
+              '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Archived tool · OmegaXYZ</title>'
+              f'<main><h1>旧服务已下线 · Service retired</h1><p><a href="/zh/{article}">阅读相关文章</a>'
+              f' · <a lang="en" href="/en/{article}">Read the original article</a></p></main>')
+    for old, routes in legacy.items():
+        if old.startswith(("category/", "tag/")):
+            render_redirect(old, routes["zh"])
     render_redirect("archive/", "zh/archive/")
     render_site_index_files(site)
     render_404(site)

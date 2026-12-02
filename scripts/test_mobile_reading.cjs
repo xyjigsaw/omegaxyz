@@ -34,7 +34,10 @@ async function browseAndSearch(browser, lang, js) {
       await trigger.click();
       await page.setViewportSize({width: 900, height: 760});
       await menu.waitFor({state:"hidden"});
+      // CSS can hide the element before the browser delivers resize/media-query events.
+      await page.waitForFunction(() => !document.querySelector(".nav-browse").open, null, {timeout: 3000});
       await page.setViewportSize({width: 320, height: 760});
+      await trigger.waitFor({state:"visible"});
       assert.equal(await menu.evaluate(e => e.open), false);
       await trigger.click();
     }

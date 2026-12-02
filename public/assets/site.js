@@ -15,7 +15,9 @@
     browse.addEventListener("focusout", (event) => {
       if (event.relatedTarget && !browse.contains(event.relatedTarget)) close();
     });
-    window.matchMedia("(max-width: 640px)").addEventListener("change", close);
+    const narrow = window.matchMedia("(max-width: 640px)");
+    narrow.addEventListener("change", event => { if (!event.matches) close(); });
+    window.addEventListener("resize", () => { if (browse.open && !narrow.matches) close(); });
     window.addEventListener("pageshow", close);
   }
   root.dataset.enhanced = "true";

@@ -28,6 +28,14 @@ class Head(HTMLParser):
 
 
 def main():
+    for alias, target in (("feed", "zh/rss.xml"), ("feed/rss2", "zh/rss.xml"), ("feed/atom", "zh/atom.xml"),
+                          ("comments/feed", "comments/rss.xml")):
+        assert (OUT / alias / "index.html").read_bytes() == (OUT / target).read_bytes(), alias
+    comment_links = ElementTree.parse(OUT / "comments/rss.xml").findall("./channel/item/link")
+    for link in comment_links:
+        u = urlsplit(link.text)
+        assert u.fragment.startswith("comment-") and f'id="{u.fragment}"' in (
+            OUT / unquote(u.path.strip("/")) / "index.html").read_text(encoding="utf-8"), link.text
     locations = [e.text for e in ElementTree.parse(OUT / "sitemap.xml").iterfind(".//{*}loc")]
     urls = set(locations)
     assert urls and len(urls) == len(locations), "Empty or duplicated sitemap"

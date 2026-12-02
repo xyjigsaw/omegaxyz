@@ -234,3 +234,10 @@ python3 scripts/generate_media_manifest.py
 ```bash
 Update publishing state and archive new posts [skip ci]
 ```
+
+### WordPress 历史链接
+
+构建会从已发布条目的原始 ID 生成旧文章和页面的跳转。浏览器访问 `/?p=…`、`/?page_id=…` 或 `/?s=…` 时沿用当前语言；无语言前缀的旧文章路径保留查询参数和 `#comment-…`。旧评论仍归属于原文章，不会写入 Giscus。
+
+- `/feed/` 和 `/feed/rss2/` 返回中文 RSS 的完整 XML；`/feed/atom/` 返回 Atom。`/comments/feed/` 和 `/comments/rss.xml` 提供最新 50 条公开归档评论，不包含 GitHub Discussions。订阅器若严格检查响应类型，请使用 `/zh/rss.xml`、`/zh/atom.xml` 或 `/comments/rss.xml`。
+- 文章和缩略图构建时直接引用 CDN。GitHub Pages 的 404 页能帮助读者打开旧图片地址，但不能代替外站图片嵌入所需的 HTTP 跳转。主域名应在 Cloudflare 的 **Rules → Redirect Rules → Single Redirect** 配置通配规则：来源 `http*://omegaxyz.com/wp-content/uploads/*`，目标 `https://cdn.omegaxyz.com/${2}`，301，保留查询参数。若使用 `www`，为该主机配置同样规则。不要在仓库保存凭据，也不需要把图片放到 GitHub。
