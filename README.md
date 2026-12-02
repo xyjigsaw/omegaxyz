@@ -217,7 +217,7 @@ python3 scripts/generate_media_manifest.py
 
 普通文章和独立页面共用窄屏「浏览」菜单；404 保留简版导航。搜索结果自动使用索引里的发布日期与摘要，不需另写手机版摘要。文章模板会在手机矮横屏（含 Duo 内屏横屏）收紧标题、分类标签和工具栏间距，正文不因此缩小；无需在稿件里加开关。发布检查会核对中英文文章使用了该模板，并从本次索引选取文章做横屏浏览器测试，同时检查菜单和搜索结果。
 
-在 GitHub Actions 对应运行的 Artifacts 中下载 `reader-audit`，可以按网址查看结果。通过 Markdown 或 `extra_entries.json` 写的正文里，缺失的站内目标会阻止发布。旧站迁来的正文和读者评论中的失效链接、可能缺少说明的图片和需要确认的段落仅列为编辑提示，不删改原文。检查时隔离第三方脚本，不保证外站、CDN 或评论服务当时在线。
+在 GitHub Actions 对应运行的 Artifacts 中下载 `reader-audit-运行次数`，可以按网址查看结果。通过 Markdown 或 `extra_entries.json` 写的正文里，缺失的站内页面会阻止发布。旧站迁来的正文和读者评论中的失效链接、可能缺少说明的图片和需要确认的段落仅列为编辑提示，不删改原文。布局测试隔离第三方脚本；部署后另从公网抽查一张 CDN 图片，不逐一请求全部外站资源。
 
 换机器后不用在本地测试才能发文。要复现发布检查，在本地构建完成后运行 `npm ci`、`npx playwright install chromium` 和 `python3 scripts/check_browser.py`；最后一步会自动启动并关闭预览。需要保存报告时设置 `SITE_AUDIT_REPORT` 为输出文件路径。
 
@@ -227,13 +227,15 @@ python3 scripts/generate_media_manifest.py
 - 生成中英文首页、文章页、页面索引、归档页、分类页、标签页、搜索索引、sitemap、robots 和 CNAME
 - `scripts/generate_media_manifest.py` 从生成后的 `docs/` 扫描 Cloudflare CDN 媒体 URL 清单
 
-`.github/workflows/static.yml` 会在每次 push 到 `master` 时运行单元测试、构建网站、生成媒体清单，再检查索引和页面；全部通过后才把生成的 `docs/` 作为 GitHub Pages artifact 发布。日常更新不用本地构建，也不要提交 `docs/`。
+`master` 上的改动会触发 GitHub Actions（仅修改根目录 README 除外）。日常发稿不用本地构建，不提交 `docs/`。确认一次发布成功，请看同一次运行的三个任务：
 
-如果 `data/media-cdn.json` 发生变化，workflow 会自动提交：
+1. **build**：验证稿件和保留路径，构建双语页面、媒体清单和订阅，检查全站布局、交互及归档评论的编号和顺序。不要用 `feed/`、`comments/`、旧工具地址或其他系统入口做 page 的网址。
+2. **deploy**：只把通过检查、未被新稿取代的版本发往 Pages。后续的纯 README 修改不会阻断在途发布。
+3. **verify-and-archive**：从 `omegaxyz.com` 读取发布版本、中英文首页、站点地图、脚本、Markdown、RSS/Atom、旧订阅和评论锚点，与构建产物比对。验收通过后，才归档新稿并回写订阅状态、CDN 清单和公开的讨论计数与编号。如无需回写，不产生机器人提交。
 
-```bash
-Update publishing state and archive new posts [skip ci]
-```
+如果最后两步遇到临时故障，在该次运行选择 **Re-run failed jobs**。7 天内会复用对应构建产物；过期后，从当前 `master` 手动运行整个工作流。已经归档的稿件不会重复移动；中途出现新稿时，旧任务不会覆盖新稿。修改已发布文章的正文或译文后，那一版的 Atom、站点地图和文章结构化信息使用同一修改日期。
+
+信号页始终发布，不再设临时备案开关。大陆或无法确认地区时不加载 Giscus；境外按原规则加载。中英文共用讨论，有已知编号时直接打开具体 Discussion；没有讨论才使用搜索入口。`data/discussion-state.json` 仅含公开文章路径、评论数和讨论编号，API 临时不可用时沿用上次快照。
 
 ### WordPress 历史链接
 

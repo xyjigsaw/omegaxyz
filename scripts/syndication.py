@@ -100,20 +100,23 @@ def timestamp(value):
     return (dt if dt.tzinfo else dt.replace(tzinfo=ZONE)).astimezone(timezone.utc).replace(microsecond=0)
 
 
-def record(entry, lang, url, body, previous, now, sections=()):
+def edition_stamp(entry, lang, special_body, old, has_history, now):
     title, summary = entry[f"title_{lang}"], entry[f"excerpt_{lang}"]
     published = timestamp(entry["date"])
     explicit = max(published, timestamp(entry.get("modified") or entry["date"]))
-    key = url.split("://", 1)[1].partition("/")[2]
-    source = (body if entry["url"].strip("/") in SPECIAL_BODIES else
-              entry.get("_markdown", {}).get(lang, entry.get(f"content_{lang}", body)))
+    source = special_body if special_body is not None else entry.get("_markdown", {}).get(lang, entry[f"content_{lang}"])
     payload = json.dumps([title, summary, source.strip().replace("\r\n", "\n")], ensure_ascii=False, separators=(",", ":"))
     digest = hashlib.sha256(payload.encode()).hexdigest()
-    old = previous.get(key)
     if old and old[0] == digest:
         updated = max(explicit, timestamp(old[1]))
     else:
-        updated = max(explicit, now) if previous else explicit
+        updated = max(explicit, now) if has_history else explicit
+    return [digest, updated.isoformat()]
+
+
+def record(entry, lang, url, body, stamp, sections=()):
+    title, summary = entry[f"title_{lang}"], entry[f"excerpt_{lang}"]
+    published, updated = timestamp(entry["date"]), timestamp(stamp[1])
     outline = ""
     if sections:
         def citation(label, anchor):
@@ -124,7 +127,7 @@ def record(entry, lang, url, body, previous, now, sections=()):
     doc = (f"# {title}\n\n" + ("作者" if lang == "zh" else "Author") + ": Yi Xu  \n"
            + ("发布日期" if lang == "zh" else "Published") + f": {entry['date'][:10]}  \n"
            + ("原文" if lang == "zh" else "Source") + f": <{url}>\n\n{outline}{body}\n")
-    return doc, (key, [digest, updated.isoformat()]), (updated, published, url, title, summary)
+    return doc, (updated, published, url, title, summary)
 
 
 def feed_xml(root):

@@ -36,7 +36,7 @@ class Publishing(unittest.TestCase):
         for name, value in {"ROOT": self.root, "POSTS_DIR": self.posts, "OUT": self.out,
                             "EXTRA_ENTRIES": self.root / "extra.json", "DATA": self.root / "site.json"}.items():
             stack.enter_context(patch.object(site, name, value))
-        stack.enter_context(patch.object(site, "fetch_giscus_comment_counts", return_value={}))
+        stack.enter_context(patch.object(site, "fetch_giscus_discussions", return_value={}))
         stack.enter_context(redirect_stdout(io.StringIO()))
         site.DATA.write_text('{"entries":[]}')
 
@@ -53,6 +53,36 @@ class Publishing(unittest.TestCase):
         self.assertEqual(rewrite(img.replace("inline-formula", "displayed-equation")), r"\[a &lt; b\]")
         self.assertIn("<img", rewrite(img.replace("omegaxyz.com", "example.com")))
         self.assertIn("<img", rewrite(img.replace("ql-img-inline-formula", "photo")))
+
+    def test_math_is_literal_inside_code(self):
+        text = site.md_inline(r"Show `$x$`, ``code ` $$y$$``, then $a_b$ and **bold**.")
+        self.assertEqual(text, "Show <code>$x$</code>, <code>code ` $$y$$</code>, then $a_b$ and <strong>bold</strong>.")
+        self.assertNotIn("\x00", text)
+
+    def test_reserved_aliases_do_not_get_overwritten(self):
+        for url in ("feed", "feed/atom", "comments/feed", "wp-content/uploads/hello", "idaily", "mypage/wallpaper"):
+            self.draft("new.md", f"---\ntitle: Test\ndate: 2026-12-01\ntype: page\nurl: {url}\n---\nBody")
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, "reserved URL"):
+                site.load_site()
+        self.draft("new.md", "---\ntitle: Feed Guide\ndate: 2026-12-01\ntype: page\nurl: feed-guide\n---\nBody")
+        self.assertEqual(site.load_site()["entries"][0]["url"], "feed-guide/")
+
+    def test_discussion_permalink_snapshot_and_fallback(self):
+        self.draft("new.md", "---\ntitle: Test\ndate: 2026-01-01\n---\nBody")
+        term = "2026/01/01/new/"
+        with patch.dict(site.os.environ, WRITE_FEED_STATE="1"), patch.object(site, "fetch_giscus_discussions",
+                return_value={term: {"number": 42, "count": 2}, "unrelated": {"number": 10, "count": 1}}):
+            site.load_site()
+        self.assertEqual(set(json.loads((self.root/"data/discussion-state.json").read_text())), {term})
+        with patch.object(site, "fetch_giscus_discussions", return_value=None):
+            entry, = site.load_site()["entries"]
+        for lang in ("zh", "en"):
+            output = site.render_giscus(entry, lang)
+            self.assertIn('href="https://github.com/xyjigsaw/omegaxyz/discussions/42"', output)
+            self.assertIn(f'data-giscus-term="{term}"', output)
+        self.assertEqual(site.entry_comment_count(entry), 2)
+        entry.pop("_discussion_url")
+        self.assertIn("discussions?discussions_q=", site.render_giscus(entry, "zh"))
 
     def test_external_article_link_policy(self):
         current = self.out / "en/index.html"

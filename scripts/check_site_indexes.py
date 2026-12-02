@@ -1,11 +1,14 @@
 """Check the published URLs and search metadata before deploying Pages."""
 import json
+import re
+from collections import defaultdict
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
 
-from build_site import OUT, SITE_URL
+from build_site import DATA, OUT, SITE_TIMEZONE, SITE_URL
+from syndication import timestamp
 
 
 class Head(HTMLParser):
@@ -27,6 +30,18 @@ class Head(HTMLParser):
             self.alternates[attrs.get("hreflang")] = attrs.get("href")
 
 
+def ordered_comments(comments):
+    ids = {c["id"] for c in comments}
+    roots, replies = [], defaultdict(list)
+    for c in comments:
+        (replies[c["parent"]] if c.get("parent") in ids else roots).append(c)
+    def thread(c):
+        yield c["id"]
+        for reply in replies[c["id"]]:
+            yield from thread(reply)
+    return [i for c in sorted(roots, key=lambda c: c["date"], reverse=True) for i in thread(c)]
+
+
 def main():
     for alias, target in (("feed", "zh/rss.xml"), ("feed/rss2", "zh/rss.xml"), ("feed/atom", "zh/atom.xml"),
                           ("comments/feed", "comments/rss.xml")):
@@ -36,7 +51,10 @@ def main():
         u = urlsplit(link.text)
         assert u.fragment.startswith("comment-") and f'id="{u.fragment}"' in (
             OUT / unquote(u.path.strip("/")) / "index.html").read_text(encoding="utf-8"), link.text
-    locations = [e.text for e in ElementTree.parse(OUT / "sitemap.xml").iterfind(".//{*}loc")]
+    entries = ElementTree.parse(OUT / "sitemap.xml").findall("./{*}url")
+    locations = [e.findtext("{*}loc") for e in entries]
+    dates = {e.findtext("{*}loc"): e.findtext("{*}lastmod") for e in entries}
+    archived = {e["url"]: ordered_comments(e["comments"]) for e in json.loads(DATA.read_text())["entries"] if e["comments"]}
     urls = set(locations)
     assert urls and len(urls) == len(locations), "Empty or duplicated sitemap"
     for url in urls:
@@ -57,12 +75,28 @@ def main():
         for row in rows:
             path = row["url"]
             assert path.startswith(f"/{lang}/") and SITE_URL + path in urls, path
+            if row["kind"] in ("post", "page"):
+                page = (OUT / unquote(path.strip("/")) / "index.html").read_text(encoding="utf-8")
+                term = path[len(lang) + 2:]
+                mounted = row["kind"] == "post" or term in ("comment/", "makefriends/")
+                assert ("data-giscus-mount" in page) == mounted, path
+                if mounted:
+                    assert f'data-giscus-term="{term}"' in page, path
+                if term in archived:
+                    pattern = r'\bid="comment-(\d+)"'
+                    assert [int(i) for i in re.findall(pattern, page)] == archived[term], path
+                    if lang == "zh":
+                        old = (OUT / unquote(term) / "index.html").read_text(encoding="utf-8")
+                        assert [int(i) for i in re.findall(pattern, old)] == archived[term], term
+                if row["kind"] == "post":
+                    ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)[1])
+                    assert ld["datePublished"] <= ld["dateModified"] == dates[SITE_URL + path], path
+                    assert ld["author"]["name"] == "Yi Xu", path
             if row.get("markdown"):
                 assert row["markdown"] == path + "index.md"
                 folder = OUT / unquote(path.strip("/"))
                 md = (folder / "index.md").read_text(encoding="utf-8")
                 assert md.startswith("# ") and f"<{SITE_URL}{path}>" in md
-                page = (folder / "index.html").read_text(encoding="utf-8")
                 expected = 2 if row["kind"] == "post" else 0
                 assert ('<article class="article" data-post-reader>' in page) == (row["kind"] == "post"), path
                 assert page.count("data-md-copy") == page.count('<a type="text/markdown" href="index.md">') == expected, path
@@ -72,6 +106,9 @@ def main():
         atom = ElementTree.parse(OUT / lang / "atom.xml")
         guids = [node.text for node in rss.findall("./channel/item/guid")]
         ids = [node.text for node in atom.findall("./{*}entry/{*}id")]
+        for e in atom.findall("./{*}entry"):
+            day = timestamp(e.findtext("{*}updated")).astimezone(SITE_TIMEZONE).date().isoformat()
+            assert dates[e.findtext("{*}id")] == day, e.findtext("{*}id")
         assert guids == ids and len(set(ids)) == len(ids) == min(50, len(documents))
         assert set(ids) <= documents
         graph_dir = OUT / lang / "article-graph"

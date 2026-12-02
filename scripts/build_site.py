@@ -49,10 +49,7 @@ GITHUB_ICON = (
     'A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
 )
 SOURCE_HOSTS = {"omegaxyz.com", "www.omegaxyz.com", "en.omegaxyz.com"}
-MAINLAND_FILING_MODE = False
 SHOW_COMMENT_IP_CARD = True
-ENABLE_GISCUS = not MAINLAND_FILING_MODE
-TEMP_HIDDEN_PAGE_SLUGS = {"comment"} if MAINLAND_FILING_MODE else set()
 EXCLUDE_PAGE_SLUGS = {
     "ai-ml-navigator", "web-running", "js_game", "regular_expression",
     "caculator", "onlinetools", "lab", "hello-world", "acknowledgement",
@@ -284,7 +281,9 @@ def load_site():
         url = entry.get("url", "").removeprefix("/").removesuffix("/")
         parts = url.split("/")
         if (not all(re.fullmatch(r"[\w~+-]+", part) for part in parts)
-                or parts[0].casefold() in {"zh", "en", "assets", "archive", "search", "pages", "categories", "tags", "category", "tag", "cname"}):
+                or parts[0].casefold() in {"zh", "en", "assets", "archive", "search", "pages", "categories", "tags",
+                                           "category", "tag", "cname", "feed", "comments", "wp-content"}
+                or "/" + url.casefold() + "/" in RETIRED_LINKS):
             raise ValueError(f"{source}: invalid or reserved URL: {entry.get('url')!r}")
         if url.casefold() in owners:
             raise ValueError(f"{source}: duplicate URL {url}/; already owned by {owners[url.casefold()]}")
@@ -302,7 +301,7 @@ def load_site():
     site["entries"] = extras + site["entries"]
     site["entries"] = [
         entry for entry in site["entries"]
-        if not (entry.get("type") == "page" and entry.get("slug") in EXCLUDE_PAGE_SLUGS | TEMP_HIDDEN_PAGE_SLUGS)
+        if not (entry.get("type") == "page" and entry.get("slug") in EXCLUDE_PAGE_SLUGS)
     ]
     for entry in site["entries"]:
         page_key = entry["url"].strip("/") if entry.get("type") == "page" else ""
@@ -330,16 +329,16 @@ def giscus_term_for_entry(entry):
     return entry.get("url", "").strip("/") + "/"
 
 
-def fetch_giscus_comment_counts():
+def fetch_giscus_discussions():
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
-        return {}
+        return None
     query = """
     query($owner: String!, $name: String!, $categoryId: ID!, $after: String) {
       repository(owner: $owner, name: $name) {
         discussions(first: 100, after: $after, categoryId: $categoryId, orderBy: {field: UPDATED_AT, direction: DESC}) {
           pageInfo { hasNextPage endCursor }
-          nodes { title comments { totalCount } }
+          nodes { title number comments { totalCount } }
         }
       }
     }
@@ -370,12 +369,12 @@ def fetch_giscus_comment_counts():
                 result = json.loads(response.read().decode("utf-8"))
             if result.get("errors"):
                 print("  giscus counts skipped:", result["errors"][0].get("message", "GraphQL error"))
-                return counts
-            discussions = (((result.get("data") or {}).get("repository") or {}).get("discussions") or {})
+                return None
+            discussions = result["data"]["repository"]["discussions"]
             for node in discussions.get("nodes") or []:
                 title = (node.get("title") or "").strip()
                 if title:
-                    counts[title] = int(((node.get("comments") or {}).get("totalCount")) or 0)
+                    counts.setdefault(title, {"count": int(node["comments"]["totalCount"]), "number": int(node["number"])})
             page = discussions.get("pageInfo") or {}
             if not page.get("hasNextPage"):
                 break
@@ -384,14 +383,27 @@ def fetch_giscus_comment_counts():
             print(f"  giscus counts: {len(counts)} discussions")
     except Exception as exc:
         print(f"  giscus counts skipped: {exc}")
+        return None
     return counts
 
 
 def annotate_comment_counts(entries):
-    giscus_counts = fetch_giscus_comment_counts()
+    cache = ROOT / "data/discussion-state.json"
+    discussions = fetch_giscus_discussions()
+    if discussions is None:
+        if not cache.exists() and os.environ.get("GITHUB_TOKEN") and os.environ.get("WRITE_FEED_STATE") == "1":
+            raise ValueError("Cannot read GitHub Discussions and no previous public snapshot is available")
+        discussions = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
+    elif os.environ.get("WRITE_FEED_STATE") == "1":
+        terms = {giscus_term_for_entry(e) for e in entries}
+        write(cache, json.dumps({k: v for k, v in discussions.items() if k in terms}, ensure_ascii=False,
+                                sort_keys=True, indent=2) + "\n")
     for entry in entries:
         archived = len(entry.get("comments", []))
-        giscus = giscus_counts.get(giscus_term_for_entry(entry), 0)
+        discussion = discussions.get(giscus_term_for_entry(entry), {})
+        giscus = discussion.get("count", 0)
+        if discussion.get("number"):
+            entry["_discussion_url"] = f'https://github.com/xyjigsaw/omegaxyz/discussions/{discussion["number"]}'
         entry["_archived_comment_count"] = archived
         entry["_giscus_comment_count"] = giscus
         entry["_total_comment_count"] = archived + giscus
@@ -596,9 +608,12 @@ def md_inline(text):
         keep.append(fragment)
         return f"\x00{len(keep) - 1}\x00"
 
-    text = re.sub(r"\$\$(.+?)\$\$", lambda m: hold("$$" + _md_escape(m.group(1)) + "$$"), text)
-    text = re.sub(r"(?<!\$)\$([^$\n]+?)\$(?!\$)", lambda m: hold("$" + _md_escape(m.group(1)) + "$"), text)
-    text = re.sub(r"`([^`]+)`", lambda m: hold(f"<code>{_md_escape(m.group(1))}</code>"), text)
+    def protect(match):
+        if match["code"] is not None:
+            return hold("<code>" + _md_escape(match["code"]) + "</code>")
+        return hold(_md_escape(match[0]))
+
+    text = re.sub(r"(?P<fence>`+)(?P<code>.+?)(?P=fence)|\$\$.+?\$\$|(?<!\$)\$[^$\n]+?\$(?!\$)", protect, text)
     text = _md_escape(text)
     text = re.sub(
         r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)",
@@ -1277,8 +1292,7 @@ def nav(current_file, lang, title, alt_path):
         (t["categories"], f"{lang}/categories/", NAV_ICONS["categories"]),
         (t["about"], "https://cv.omegaxyz.com/", NAV_ICONS["about"]),
     ]
-    if "comment" not in TEMP_HIDDEN_PAGE_SLUGS:
-        links.insert(4, (t["message"], f"{lang}/comment/", NAV_ICONS["comment"]))
+    links.insert(4, (t["message"], f"{lang}/comment/", NAV_ICONS["comment"]))
 
     def nav_link(label, path, icon, compact=False):
         external = path.startswith("https://")
@@ -1600,13 +1614,9 @@ def render_home(site, lang, current=None):
     search_index = rel_url(current, OUT / f"{lang}/search-index.json")
     stat_archive = rel_url(current, path_to_file(archive_path(lang)))
     stat_pages = rel_url(current, path_to_file(f"{lang}/pages/"))
-    stat_terms = rel_url(current, path_to_file(f"{lang}/categories/"))
     stat_tags = rel_url(current, path_to_file(f"{lang}/tags/"))
-    if "comment" in TEMP_HIDDEN_PAGE_SLUGS:
-        stat_third = f'<li><a href="{stat_terms}"><strong>{stats["categories"]}</strong><span>{esc(t["categories"])}</span></a></li>'
-    else:
-        stat_comment = rel_url(current, path_to_file(f"{lang}/comment/"))
-        stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{esc(t["message"])}</span></a></li>'
+    stat_comment = rel_url(current, path_to_file(f"{lang}/comment/"))
+    stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{esc(t["message"])}</span></a></li>'
     body = f"""
     <main class="wrap home-edition">
       <div class="omega-stage" data-scene="omega" data-peaks="{','.join(str(t['count']) for t in sorted(term_counts.values(), key=lambda t: -t['count']))}" aria-hidden="true"></div>
@@ -1762,29 +1772,33 @@ def entry_term_keys(entry):
     return keys
 
 
+def related_index(entries):
+    posts = [e for e in entries if e["type"] == "post"]
+    keys = [sorted(set(entry_term_keys(e))) for e in posts]
+    members = defaultdict(list)
+    for i, terms in enumerate(keys):
+        for key in terms:
+            members[key].append(i)
+    related = {}
+    for i, terms in enumerate(keys):
+        scores = defaultdict(float)
+        for key in terms:
+            weight = 1 / len(members[key])
+            for j in members[key]:
+                if j != i:
+                    scores[j] += weight
+        best = sorted(scores, key=lambda j: (scores[j], posts[j]["date"], -j), reverse=True)[:5]
+        related[posts[i]["url"]] = [posts[j] for j in best]
+    return related
+
+
 def render_related_posts(entry, site, lang, current):
     if entry.get("type") != "post":
         return ""
-    posts = [candidate for candidate in site["entries"] if candidate.get("type") == "post"]
-    term_counts = {}
-    for candidate in posts:
-        for key in set(entry_term_keys(candidate)):
-            term_counts[key] = term_counts.get(key, 0) + 1
-    current_keys = set(entry_term_keys(entry))
-    if not current_keys:
-        return ""
-    scored = []
-    for candidate in posts:
-        if candidate is entry:
-            continue
-        shared = current_keys & set(entry_term_keys(candidate))
-        if not shared:
-            continue
-        score = sum(1 / term_counts[key] for key in shared if term_counts.get(key))
-        scored.append((score, candidate.get("date", ""), candidate))
-    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    if "_related" not in site:
+        site["_related"] = related_index(site["entries"])
     items = []
-    for _score, _date, candidate in scored[:5]:
+    for candidate in site["_related"][entry["url"]]:
         href = rel_url(current, path_to_file(entry_path(candidate, lang)))
         items.append(
             '<li>'
@@ -1841,7 +1855,7 @@ def render_article_graph(entry, lang, site):
     return layout(current, lang, title, body, entry[f"excerpt_{lang}"], entry_path(entry, "en" if zh else "zh"), feature="article-graph")
 
 
-def render_entry(entry, lang, legacy, site, sections=None):
+def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modified_day=None):
     if entry["type"] == "page" and entry["url"].strip("/") == "apps":
         current = path_to_file(entry_path(entry, lang))
         return layout(current, lang, entry[f"title_{lang}"], gallery_body(lang, entry[f"title_{lang}"]),
@@ -1860,7 +1874,7 @@ def render_entry(entry, lang, legacy, site, sections=None):
     current = path_to_file(entry_path(entry, lang))
     other = "en" if lang == "zh" else "zh"
     title = entry[f"title_{lang}"]
-    content = rewrite_content(entry[f"content_{lang}"], lang, current, legacy)
+    content = fragment if fragment is not None else rewrite_content(entry[f"content_{lang}"], lang, current, legacy)
     if entry["type"] == "post":
         content, refs = add_sections(content)
         if sections is not None:
@@ -1878,7 +1892,7 @@ def render_entry(entry, lang, legacy, site, sections=None):
         "@type": "Article",
         "headline": title,
         "datePublished": date_only(entry["date"]),
-        "dateModified": date_only(entry.get("modified") or entry["date"]),
+        "dateModified": modified_day or date_only(max(entry.get("modified") or entry["date"], entry["date"])),
         "author": {"@type": "Person", "name": "Yi Xu"},
         "publisher": {"@type": "Organization", "name": "OmegaXYZ",
                       "logo": {"@type": "ImageObject", "url": LOGO_URL}},
@@ -2200,8 +2214,6 @@ def render_comments(entry, lang, group_threads=False):
 
 
 def should_show_giscus(entry):
-    if not ENABLE_GISCUS:
-        return False
     return entry.get("type") == "post" or entry.get("url", "").strip("/") in {"comment", "makefriends"}
 
 
@@ -2229,7 +2241,8 @@ def render_giscus(entry, lang, discussion_url=None):
     heading = f'<h2>{esc(I18N[lang]["comments"])}</h2>'
     giscus_lang = "zh-CN" if lang == "zh" else "en"
     term = giscus_term_for_entry(entry)
-    discussion_url = discussion_url or "https://github.com/xyjigsaw/omegaxyz/discussions?discussions_q=" + quote(f"category:Comments {term}")
+    discussion_url = (discussion_url or entry.get("_discussion_url") or
+                      "https://github.com/xyjigsaw/omegaxyz/discussions?discussions_q=" + quote(f"category:Comments {term}"))
     ip_card = render_comment_ip_card(lang) if show_ip_card else ""
     giscus = f"""
       <div class="mainland-comment-note" data-mainland-comment-note>
@@ -2688,12 +2701,14 @@ def copy_public():
     write(OUT / "CNAME", "omegaxyz.com\n")
 
 
-def render_site_index_files(site):
+def render_site_index_files(site, state):
     lastmod = {}
     for entry in site["entries"]:
-        mod = date_only(entry.get("modified") or entry["date"])
         for lang in ("zh", "en"):
-            lastmod[site_url_for_file(path_to_file(entry_path(entry, lang)))] = mod
+            url = site_url_for_file(path_to_file(entry_path(entry, lang)))
+            stamp = state.get(url.removeprefix(SITE_URL + "/"))
+            lastmod[url] = (edition_day(stamp) if stamp else
+                            date_only(max(entry.get("modified") or entry["date"], entry["date"])))
     rows = []
     for file in sorted(OUT.rglob("*.html")):
         if file.relative_to(OUT).parts[0] not in ("zh", "en"):
@@ -2801,6 +2816,10 @@ def render_root_redirect(legacy):
     ))
 
 
+def edition_day(stamp):
+    return syndication.timestamp(stamp[1]).astimezone(SITE_TIMEZONE).date().isoformat()
+
+
 def main():
     site = load_site()
     legacy = build_legacy_map(site)
@@ -2819,20 +2838,27 @@ def main():
         for lang in ("zh", "en"):
             current = path_to_file(entry_path(entry, lang))
             sections = []
-            page = render_entry(entry, lang, legacy, site, sections)
+            canonical = site_url_for_file(current)
+            editorial = syndication.editorial(entry)
+            selector = syndication.SPECIAL_BODIES.get(entry["url"].strip("/"))
+            key = canonical.removeprefix(SITE_URL + "/")
+            stamp = fragment = None
+            if editorial and not selector:
+                stamp = syndication.edition_stamp(entry, lang, None, previous.get(key), bool(previous), now)
+                if "_markdown" not in entry:
+                    fragment = rewrite_content(entry[f"content_{lang}"], lang, current, legacy)
+            page = render_entry(entry, lang, legacy, site, sections, fragment, edition_day(stamp) if stamp else None)
             write(current, page)
-            if syndication.editorial(entry):
-                canonical = site_url_for_file(current)
-                selector = syndication.SPECIAL_BODIES.get(entry["url"].strip("/"))
+            if editorial:
                 if selector:
                     body = syndication.special_body(page, selector, canonical)
+                    stamp = syndication.edition_stamp(entry, lang, body, previous.get(key), bool(previous), now)
                 elif "_markdown" in entry:
                     body = syndication.authored_markdown(entry["_markdown"][lang],
                         lambda value: urljoin(canonical, rewrite_url(value, lang, current, legacy)))
                 else:
-                    fragment = rewrite_content(entry[f"content_{lang}"], lang, current, legacy)
                     body = syndication.markdown_body(fragment, canonical)
-                doc, (key, stamp), row = syndication.record(entry, lang, canonical, body, previous, now, sections)
+                doc, row = syndication.record(entry, lang, canonical, body, stamp, sections)
                 write(current.with_name("index.md"), doc)
                 state[key] = stamp
                 rows[lang].append(row)
@@ -2860,7 +2886,7 @@ def main():
         if old.startswith(("category/", "tag/")):
             render_redirect(old, routes["zh"])
     render_redirect("archive/", "zh/archive/")
-    render_site_index_files(site)
+    render_site_index_files(site, state)
     render_404(site)
     if os.environ.get("WRITE_FEED_STATE") == "1":
         # One line per edition keeps automated metadata changes easy to review.

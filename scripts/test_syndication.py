@@ -59,7 +59,7 @@ Second paragraph with \(x_{ij}\).
             english = posts / "new.en.md"
             english.write_text("Original EN")
             with patch.multiple(site, ROOT=root, POSTS_DIR=posts, DATA=db, EXTRA_ENTRIES=root/"extra.json", OUT=root/"docs"), \
-                    patch.object(site, "fetch_giscus_comment_counts", return_value={}), patch.dict(site.os.environ, WRITE_FEED_STATE="1"):
+                    patch.object(site, "fetch_giscus_discussions", return_value={}), patch.dict(site.os.environ, WRITE_FEED_STATE="1"):
                 def build():
                     site.main()
                     return json.loads((root/"data/feed-state.json").read_text())
@@ -79,7 +79,12 @@ Second paragraph with \(x_{ij}\).
                     ids = [e.text for e in ET.parse(folder/"atom.xml").findall("./{*}entry/{*}id")]
                     self.assertEqual(links, ids)
                     self.assertEqual(len(set(ids)), 2)
-                with patch.object(site, "fetch_giscus_comment_counts", return_value={"my-page/": 99}):
+                    path = f"{lang}/2020/01/01/new/"
+                    day = site.edition_day(second[path])
+                    locations = ET.parse(root/"docs/sitemap.xml").findall("./{*}url")
+                    self.assertIn((site.SITE_URL+"/"+path, day), [(e.findtext("{*}loc"), e.findtext("{*}lastmod")) for e in locations])
+                    self.assertIn(f'"dateModified": "{day}"', (root/"docs"/path/"index.html").read_text())
+                with patch.object(site, "fetch_giscus_discussions", return_value={"my-page/": {"count": 99, "number": 3}}):
                     self.assertEqual(build(), second)
                 (posts/"policy.md").unlink()
                 self.assertNotIn("zh/my-page/", build())

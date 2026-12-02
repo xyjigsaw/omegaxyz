@@ -3,21 +3,23 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [master]
+    paths-ignore: [README.md]
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   build:
     if: github.ref == 'refs/heads/master'
     permissions:
-      contents: write
+      contents: read
       discussions: read
-      pages: read
+    outputs:
+      attempt: ${{ steps.bundle.outputs.attempt }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +35,13 @@ jobs:
           WRITE_FEED_STATE=1 python scripts/build_site.py
           python scripts/check_site_indexes.py
           python scripts/generate_media_manifest.py
+      - name: Prepare the public release receipt
+        id: bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/publish-state"
+          cp data/{feed-state,media-cdn,discussion-state}.json "$RUNNER_TEMP/publish-state/"
+          python scripts/check_live_release.py prepare "$GITHUB_SHA" "$RUNNER_TEMP/publish-state/receipt.json"
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -49,34 +58,73 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: reader-audit
+          name: reader-audit-${{ github.run_attempt }}
           path: ${{ runner.temp }}/reader-audit.json
           if-no-files-found: ignore
           retention-days: 7
-      - name: Archive processed markdown & commit generated updates
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          python scripts/archive_posts.py
-          git add -A data/media-cdn.json data/feed-state.json content/posts
-          if ! git diff --cached --quiet; then
-            git commit -m "Update publishing state and archive new posts [skip ci]"
-            git push
-          fi
-      - uses: actions/configure-pages@v5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: publish-state-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publish-state
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: pages-${{ github.run_attempt }}
           path: docs
+          retention-days: 7
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      deployed: ${{ steps.fresh.outputs.status }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: fresh
+        run: |
+          status=$(python3 scripts/publish_state.py status "$GITHUB_SHA")
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "Release status: $status"
       - id: deployment
+        if: steps.fresh.outputs.status == 'ready'
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: pages-${{ needs.build.outputs.attempt }}
+
+  verify-and-archive:
+    needs: [build, deploy]
+    if: needs.deploy.outputs.deployed == 'ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: fresh
+        run: |
+          status=$(python3 scripts/publish_state.py status "$GITHUB_SHA")
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "Verification status: $status"
+      - uses: actions/download-artifact@v4
+        if: steps.fresh.outputs.status == 'ready'
+        with:
+          name: publish-state-${{ needs.build.outputs.attempt }}
+          path: ${{ runner.temp }}/publish-state
+      - name: Verify live release and archived links on the custom domain
+        if: steps.fresh.outputs.status == 'ready'
+        run: python3 scripts/check_live_release.py verify "$RUNNER_TEMP/publish-state/receipt.json" "$GITHUB_SHA"
+      - name: Archive only verified manuscripts and publishing state
+        if: steps.fresh.outputs.status == 'ready'
+        run: python3 scripts/publish_state.py finalize "$GITHUB_SHA" "$RUNNER_TEMP/publish-state"
