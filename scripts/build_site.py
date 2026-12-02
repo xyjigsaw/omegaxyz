@@ -2648,8 +2648,10 @@ def render_legacy_comments(entry, target):
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <meta name="robots" content="noindex,follow"><link rel="canonical" href="{esc(site_url_for_file(path_to_file(target)))}">
       <title>{title} · OmegaXYZ</title><script>{legacy_navigation(href)}</script>
-      <link rel="stylesheet" href="/assets/site.css?v={ASSET_VERSION}">
-      <link rel="stylesheet" href="/assets/signal.css?v={ASSET_VERSION}"></head>
+      <style>:root{{color-scheme:light dark;font:100%/1.55 system-ui}}main{{max-width:44rem;margin:auto;padding:1rem}}
+      .comment{{display:flex;gap:.6rem;margin:1rem 0;scroll-margin:1rem}}.comment.reply{{margin-inline-start:1.5rem}}
+      .comment-body{{min-width:0;overflow-wrap:anywhere}}time{{margin-inline-start:.5rem;font-size:.85em}}
+      .comment-avatar{{align-self:flex-start;border-radius:50%;padding:.2rem}}</style></head>
       <body><main class="wrap{' signal-page' if signal else ''}"><h1>{title}</h1><a href="{esc(href)}">前往新版页面</a>
       <noscript>{render_comments(entry, "zh", group_threads=signal)}</noscript></main></body></html>''')
 
