@@ -1,4 +1,4 @@
-import {ordinaryClick, screenshot, imageViewer} from "./image-viewer.js?v=1";
+import {ordinaryClick, screenshot, imageViewer} from "./image-viewer.js?v=2";
 
 const alternate = document.querySelector(".nav-lang");
 if (alternate) {

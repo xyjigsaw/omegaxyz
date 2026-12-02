@@ -9,14 +9,14 @@ CATALOG = Path(__file__).resolve().parents[1] / "content/app-gallery.json"
 RESEARCH_PRODUCTS = (
     ("idealens", "IdeaLens", "https://idea.acemap.cn/", "https://idea.acemap.cn/idealens-favicon.svg",
      "2026/12/01/idealens-from-connections-to-evidence/",
-     "浏览论文图谱，对比研究方法",
-     "Map papers and compare methods"),
+     "Idea 探索与生成",
+     "Idea exploration and generation"),
     ("deepreport", "DeepReport", "https://idea.acemap.cn/#/original-home", "https://idea.acemap.cn/deepreport-favicon.svg",
      "2026/05/29/deepreport-ai-assisted-idea-generation/",
-     "旧版归档：从概念关联找选题",
-     "Legacy archive: Find ideas in concept links"),
+     "从概念关联找选题",
+     "Find ideas in concept links"),
     ("acemap", "Acemap", "https://acemap.info/", "https://acemap.info/Acemap/logo.mini.svg", None,
-     "学术知识图谱 · 项目参与者", "Academic graph · Project contributor"),
+     "论文搜索引擎", "Research paper search engine"),
 )
 
 
@@ -73,8 +73,7 @@ def product_shortcuts(site, lang):
         story = ""
         if p["story"] and p["story"].strip("/") in routes:
             story = f'<a href="/{lang}/{escape(p["story"])}">{"阅读介绍" if zh else "Read introduction"}</a>'
-        action = ("打开旧版归档" if zh else "Open legacy archive") if p["key"] == "deepreport" else (
-            "App Store" if p["platform"] == "iOS" else ("打开产品" if zh else "Open product"))
+        action = "App Store" if p["platform"] == "iOS" else ("打开产品" if zh else "Open product")
         templates.append(f'<template data-product-name="{escape(p["name"])}" lang="{lang}">'
                          f'<section class="product-shortcut" aria-label="{"产品直达" if zh else "Product shortcut"}">'
                          f'<img src="{escape(p["icon"])}" width="36" height="36" alt=""><div><strong>{escape(p["name"])}</strong>'
@@ -111,15 +110,20 @@ def shot_feedback(lang, article=False):
 def shot_dialog(lang, article=False):
     zh = lang == "zh"
     zoom = ""
+    original = "打开原图" if zh else "Open original"
+    original_content = original + " ↗"
     if article:
         label = "按原始尺寸查看" if zh else "View at actual size"
         zoom = (f'<button type="button" class="shot-zoom" aria-pressed="false" aria-label="{label}" title="{label}">'
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" '
                 'aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6m-14-11h6"/>'
                 '<path class="zoom-plus" d="M10 7v6"/></svg></button>')
+        original_content = (f'<span>{original}</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" '
+                            'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+                            '<path d="M15 3h6v6m0-6-10 10m7-1v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h7"/></svg>')
     return f"""<dialog class="shot-dialog" aria-labelledby="shot-title">
           <header><strong id="shot-title"></strong>{zoom}
-            <a class="shot-original" target="_blank" rel="noopener noreferrer">{"打开原图" if zh else "Open original"} ↗</a>
+            <a class="shot-original" aria-label="{original}" title="{original}" target="_blank" rel="noopener noreferrer">{original_content}</a>
             <button class="shot-close" type="button" aria-label="{'关闭' if zh else 'Close'}" autofocus>×</button></header>
           <div class="shot-frame"><div class="shot-canvas"></div>{shot_feedback(lang, article)}</div>
         </dialog>"""

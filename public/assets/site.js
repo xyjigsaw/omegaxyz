@@ -578,14 +578,14 @@
     const en = root.lang === "en";
     const filters = [...search.querySelectorAll("[data-search-kind]")];
     const productKey = value => value.normalize("NFKC").toLowerCase().replace(/[\s-]+/g, "");
-    const shortcuts = new Map([...search.querySelectorAll("template[data-product-name]")]
-      .filter(t => t.lang === root.lang).map(t => [productKey(t.dataset.productName), t]));
-    const labels = en ? { post: "Post", page: "Page", category: "Category", tag: "Tag" }
-      : { post: "文章", page: "页面", category: "分类", tag: "标签" };
+    const products = [...search.querySelectorAll("template[data-product-name]")].filter(t => t.lang === root.lang)
+      .map(template => ({kind: "product", title: template.dataset.productName, key: productKey(template.dataset.productName), template}));
+    const labels = en ? { post: "Post", page: "Page", category: "Category", tag: "Tag", product: "Product" }
+      : { post: "文章", page: "页面", category: "分类", tag: "标签", product: "产品" };
     const indexPath = (en && search.dataset.searchEn) || search.dataset.search;
     if (en && search.dataset.searchEn) {
       search.action = search.dataset.enAction;
-      input.placeholder = "Search posts, pages, categories and tags…";
+      input.placeholder = "Search posts, pages, topics and products…";
       input.setAttribute("aria-label", "Search");
     }
     const status = document.createElement("p");
@@ -652,6 +652,13 @@
       const fragment = document.createDocumentFragment();
       let first;
       batch.forEach((item) => {
+        if (item.kind === "product") {
+          const card = item.template.content.firstElementChild.cloneNode(true);
+          card.querySelector("strong").replaceWith(highlighted("strong", item.title));
+          fragment.append(card);
+          if (!first) first = card.querySelector("a");
+          return;
+        }
         const link = document.createElement("a");
         link.href = item.url;
         const title = highlighted("strong", item.title);
@@ -708,14 +715,11 @@
       matches = kind === "all" ? ranked : ranked.filter((item) => item.kind === kind);
       shown = 0;
       results.replaceChildren(status);
-      // Shortcuts are navigation, not indexed hits: keep ranking, counts and pagination independent.
-      const shortcut = kind === "all" && shortcuts.get(productKey(input.value));
-      if (shortcut) results.prepend(shortcut.content.cloneNode(true));
       appendMatches(false);
     };
     const updateCounts = (known) => {
       if (!filters.length) return;
-      const counts = { all: ranked.length, post: 0, page: 0, category: 0, tag: 0 };
+      const counts = { all: ranked.length, post: 0, page: 0, category: 0, tag: 0, product: 0 };
       for (const item of ranked) counts[item.kind]++;
       for (const button of filters) {
         button.querySelector("[data-count]").textContent = known ? counts[button.dataset.searchKind] : "…";
@@ -762,7 +766,11 @@
         else if (parts.length > 1 && parts.every(rx => [item.title,item.tags,item.excerpt].some(field => rx.test(field)))) mixedFields.push(item);
       });
       partialTerms.sort((a, b) => (b.posts + b.pages) - (a.posts + a.pages));
-      ranked = exactTerms.concat(exactTitles, partialTerms.slice(0, 3), inTitle, partialTerms.slice(3), inOther, mixedTitle, mixedFields);
+      const name = productKey(q);
+      const exactProducts = products.filter(p => p.key === name);
+      const partialProducts = name.length >= 2 ? products.filter(p => p.key !== name && p.key.includes(name)) : [];
+      ranked = exactProducts.concat(exactTerms, exactTitles, partialProducts, partialTerms.slice(0, 3),
+        inTitle, partialTerms.slice(3), inOther, mixedTitle, mixedFields);
       updateCounts(true);
       showKind();
     };

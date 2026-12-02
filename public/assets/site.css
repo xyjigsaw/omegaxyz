@@ -798,7 +798,7 @@ a.pill:hover {
   gap: 26px;
 }
 .home-directory > .section-head { align-items: center; }
-#home-pages { scroll-margin-top: 80px; }
+#home-pages, .atlas-index #tags { scroll-margin-top: 80px; }
 .directory-all {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
   color: var(--muted); font-size: .88rem; text-decoration: none;
@@ -808,19 +808,16 @@ a.pill:hover {
 .home-directory-group h3 {
   margin: 0; padding: 10px 0; display: flex; align-items: baseline; justify-content: space-between;
   gap: 8px; border-block-start: 2px solid var(--line-strong);
-  border-block-end: 1px solid var(--line);
   color: var(--ink); font-size: .86rem; font-weight: 660; letter-spacing: 0;
 }
-.home-directory-group h3 small {
-  color: var(--muted); font: .74rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.home-directory-group ul { margin: 0; padding: 0; list-style: none; }
+.home-directory-group ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .page-link {
   --plate-ink: light-dark(#147064, #88dac8);
   position: relative; isolation: isolate; overflow: hidden;
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  min-height: 102px; padding: 14px 47% 14px 2px; gap: 5px;
-  border-block-end: 1px solid var(--line);
+  min-height: 108px; padding: 18px 46% 18px 18px; gap: 5px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: linear-gradient(115deg, var(--panel) 42%, color-mix(in srgb, var(--plate-ink) 6%, var(--panel)));
   color: var(--ink); text-decoration: none;
 }
 .page-link[data-plate="archive"], .page-link[data-plate="makefriends"] { --plate-ink: light-dark(#9d472e, #f5af8f); }
@@ -830,7 +827,7 @@ a.pill:hover {
 .page-link strong { font-size: 1.07rem; font-weight: 620; line-height: 1.3; overflow-wrap: anywhere; }
 .page-link small { color: var(--muted); font-size: .79rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .directory-art {
-  position: absolute; z-index: -1; inset: 6px 3px 6px 54%;
+  position: absolute; z-index: -1; inset: 14px 18px 14px 55%;
   display: grid; place-items: center; pointer-events: none; color: var(--plate-ink);
 }
 .directory-art svg {
@@ -845,9 +842,9 @@ a.pill:hover {
 .directory-art .map-threads { stroke-width: 1.3; }
 .directory-art .map-nodes { stroke: var(--bg); stroke-width: .8; }
 .page-link .page-link-go {
-  position: absolute; inset: 3px 2px auto auto; font-size: .8rem;
+  position: absolute; inset: 8px 12px auto auto; font-size: .8rem;
 }
-.page-link:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--plate-ink) 5%, transparent); }
+.page-link:is(:hover,:focus-visible) { border-color: color-mix(in srgb, var(--plate-ink) 55%, var(--line)); }
 .page-link-go {
   flex: 0 0 auto;
   color: var(--muted);
@@ -901,7 +898,6 @@ a.pill:hover {
   display: flex; align-items: baseline; gap: 9px; margin: 0 0 12px;
   color: var(--ink); font-size: 1.15rem; line-height: 1.4;
 }
-.page-group h2 small { color: var(--muted); font: .8rem/1.4 var(--dir-mono); }
 .page-group h2::after { content: ""; flex: 1; align-self: center; height: 1px; background: var(--line); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .directory-body a.friend-card { position: relative; overflow: hidden; }
@@ -915,12 +911,12 @@ a.pill:hover {
 @keyframes directory-sheen { from { transform: translateX(-85%); } to { transform: translateX(85%); } }
 .directory-page :is(.page-card, .friend-section) { scroll-margin-top: 80px; }
 .page-card-grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px;
 }
 .page-card {
-  min-width: 0; min-height: 130px; padding: 15px 36% 15px 2px; gap: 4px;
+  min-width: 0; min-height: 130px; padding: 18px 36% 18px 20px; gap: 5px;
 }
-.page-card .directory-art { inset: 12px 4px 12px 66%; }
+.page-card .directory-art { inset: 18px 18px 18px 66%; }
 .page-card-date { color: var(--muted); font: .72rem/1.4 var(--dir-mono); font-variant-numeric: tabular-nums; }
 .page-card small { font-size: .87rem; line-height: 1.5; overflow-wrap: anywhere; }
 .page-card[data-plate="python_navigator"], .page-card[data-plate="idevtools-privacy"] { --plate-ink: light-dark(#486091, #a5c4fb); }
@@ -931,13 +927,12 @@ a.pill:hover {
 }
 @media (min-width: 621px) and (max-width: 960px) {
   .page-strip { gap: 18px; }
-  .page-strip .page-link { min-height: 148px; justify-content: flex-start; padding: 78px 0 10px; }
-  .page-strip .directory-art { inset: 3px 12px auto 0; height: 72px; justify-items: start; }
+  .page-strip .page-link { min-height: 154px; justify-content: flex-start; padding: 84px 16px 14px; }
+  .page-strip .directory-art { inset: 12px 18px auto 16px; height: 64px; justify-items: start; }
 }
 @media (max-width: 620px) {
   .page-strip { grid-template-columns: 1fr; gap: 22px; }
-  .page-strip .page-link { min-height: 78px; }
-  .page-strip .directory-art { inset-block: 3px; }
+  .page-strip .page-link { min-height: 88px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html:has(.pages-page) { scroll-behavior: auto; }

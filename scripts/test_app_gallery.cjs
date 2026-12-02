@@ -91,7 +91,7 @@ async function check(browser, lang, width, js) {
     const groups = page.locator(".page-group");
     assert.deepEqual(await groups.evaluateAll(ns => ns.map(n => n.dataset.group)), ["site", "navigation", "products"]);
     for (const group of await groups.all()) {
-      assert.equal(Number(await group.locator("h2 small").innerText()), await group.locator(".page-card").count());
+      assert.equal(await group.locator("h2 small").count(), 0);
     }
     const index = await (await page.request.get(new URL(lang + "/search-index.json",base).href)).json();
     const about = groups.first().locator('a.page-card[target="_blank"]');
@@ -167,7 +167,7 @@ async function check(browser, lang, width, js) {
     assert.equal(new Set(await links.locator(".directory-art > svg").evaluateAll(s => s.map(el => el.innerHTML))).size, 9);
     assert.equal(await page.locator(".directory-all").getAttribute("href"), "/" + lang + "/pages/");
     for (const section of await page.locator(".home-directory-group").all()) {
-      assert.equal(Number(await section.locator("h3 small").textContent()), await section.locator("li a").count());
+      assert.equal(await section.locator("h3 small").count(), 0);
     }
     assert.deepEqual(await links.evaluateAll(as => as.map(a =>
       a.hostname === location.hostname ? a.pathname.split("/")[2] : a.hostname)),

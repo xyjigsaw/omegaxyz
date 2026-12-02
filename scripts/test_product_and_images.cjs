@@ -30,14 +30,28 @@ async function check(browser, lang, width) {
     assert.ok(ordinary.includes("/"+lang+"/"+article));
     const before=await counts.allTextContents();
     assert.equal(Number(before[0]), before.slice(1).reduce((s,n)=>s+Number(n),0));
+    assert.equal(await p.locator('[data-search-kind="product"] [data-count]').innerText(),"1");
     assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/");
     assert.equal(await shortcut.locator("a").last().getAttribute("href"),"/"+lang+"/"+article);
     await p.locator('[data-search-kind="post"]').click();
     assert.equal(await shortcut.count(),0);
     assert.deepEqual(await counts.allTextContents(),before);
+    await p.locator('[data-search-kind="product"]').click();
+    assert.equal(await shortcut.count(),1);
+    assert.equal(await results.count(),0);
+    assert.match(await p.locator(".search-feedback").innerText(), /1 of 1|共 1 条/);
+    await input.fill("de");
+    const matchedProducts=await p.locator("template[data-product-name]").evaluateAll(ts=>
+      ts.filter(t=>t.dataset.productName.toLowerCase().includes("de")).length);
+    assert.ok(matchedProducts>1);
+    assert.equal(await shortcut.count(),matchedProducts);
+    assert.equal(Number(await counts.last().innerText()),matchedProducts);
+    const partialCounts=(await counts.allTextContents()).map(Number);
+    assert.equal(partialCounts[0],partialCounts.slice(1).reduce((s,n)=>s+n,0));
+    await input.fill("IdeaLens");
     await p.locator('[data-search-kind="all"]').click();
     assert.deepEqual(await results.evaluateAll(as=>as.map(a=>a.getAttribute("href"))),ordinary);
-    for (const [term, expected] of [["IOS",false],["deep",false],["DeepReport demo",false],["deep report",true],
+    for (const [term, expected] of [["IOS",false],["deep",true],["DeepReport demo",false],["deep report",true],["lens",true],["dEvTo",true],["menu-b",true],
                                     ["iDevTools",true],["Civ Globe",true],["Menu Bar",true],["acemap",true],["",false]]) {
       await input.fill(term);
       assert.equal(await shortcut.count(),Number(expected),term);
@@ -81,9 +95,31 @@ async function check(browser, lang, width) {
     await dialog.waitFor({state:"hidden"});
     assert.ok(await thumb.evaluate(el=>document.activeElement===el));
     assert.ok(Math.abs(await p.evaluate(()=>scrollY)-top)<2);
-    await thumb.click();
-    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"false");
+    await go("2026/06/25/idevtools-safari-devtools-ipad/");
+    const plain = p.locator('.article-content img[aria-haspopup="dialog"]');
+    await plain.first().waitFor();
+    assert.equal(await plain.count(),3);
+    const shot=plain.first(), rect=await shot.boundingBox();
+    await shot.click({position:{x:rect.width*.7,y:rect.height*.45}});
+    await dialog.locator('[data-state="ready"]').waitFor();
+    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"true");
+    assert.ok(await dialog.locator(".shot-canvas").evaluate(el=>{
+      const {width:w,height:h}=el.querySelector("img").getBoundingClientRect();
+      const expected=(extent,visible,ratio)=>Math.max(0,Math.min(extent-visible,extent*ratio-visible/2));
+      return Math.abs(el.scrollLeft-expected(w,el.clientWidth,.7))<8 && Math.abs(el.scrollTop-expected(h,el.clientHeight,.45))<8;
+    }), "The tapped image detail must be visible, not the top-left corner");
     await dialog.locator(".shot-close").click();
+    await shot.focus();
+    await shot.press("Enter");
+    assert.equal(await dialog.locator(".shot-zoom").getAttribute("aria-pressed"),"false");
+    await dialog.locator('[data-state="ready"]').waitFor();
+    const fit=dialog.locator(".shot-canvas img"), bounds=await fit.boundingBox(), pointerX=bounds.x+bounds.width*.6;
+    await fit.click({position:{x:bounds.width*.6,y:bounds.height*.5}});
+    assert.ok(await dialog.locator(".shot-canvas").evaluate((el,x)=>{
+      const r=el.querySelector("img").getBoundingClientRect();
+      return Math.abs(r.left+r.width*.6-x)<8;
+    },pointerX), "Zooming inside the viewer should preserve the point under the pointer");
+    await p.keyboard.press("Escape");
     console.log(lang, "product shortcuts, search totals, original-image fallback and zoom passed");
   } finally {await p.close();}
 }

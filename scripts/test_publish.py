@@ -209,6 +209,36 @@ class Publishing(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unmatched.en.md.*no matching"):
             site.load_site()
 
+    def test_future_image_only_post_gets_viewer_in_both_languages(self):
+        image = "![Photo](https://cdn.omegaxyz.com/photo.webp)"
+        self.draft("image.md", "---\ntitle: Photo\ndate: 2027-01-01\n---\n" + image)
+        self.draft("image.en.md", image)
+        site.main()
+        for lang in ("zh", "en"):
+            doc = BeautifulSoup((self.out/lang/"2027/01/01/image/index.html").read_text(), "html.parser")
+            self.assertIsNotNone(doc.select_one(".article-content img"))
+            self.assertIsNone(doc.select_one(".article-content a"))
+            self.assertIsNotNone(doc.select_one("dialog .shot-zoom"))
+            self.assertIsNotNone(doc.select_one('script[src*="article-images.js"]'))
+
+    def test_directory_captions_follow_build_inputs(self):
+        self.draft("first.md", "---\ntitle: First\ndate: 2024-01-01\n---\nBody")
+        routes = ("article-graph", "archive", "webhistory", "friends", "comment")
+        pages = {r: {"url": r + "/", "title_en": r, "title_zh": r} for r in routes}
+        for n in (1, 2):
+            if n == 2:
+                self.draft("next.md", "---\ntitle: Next\ndate: 2027-12-31\n---\nBody")
+            pages["comment"]["_total_comment_count"] = n + 3
+            with patch.object(site, "TIMELINE", [{"date": f"2024.01.0{i+1}"} for i in range(n)]), \
+                 patch.object(site, "FRIEND_LINKS", [("site", "name", "https://example.org", "")] * n + [("retired", "", "", "")]):
+                model = site.load_site()
+                for lang in ("zh", "en"):
+                    directory = BeautifulSoup(site.render_home_directory(model, lang, self.out / lang / "index.html", pages), "html.parser")
+                    caption = lambda k: directory.select_one(f'[data-plate="{k}"] small').get_text()
+                    for route in ("article-graph", "webhistory", "friends", "comment"):
+                        self.assertEqual(int(caption(route).split()[0]), n + (3 if route == "comment" else 0))
+                    self.assertEqual(caption("archive"), "2024" if n == 1 else "2024 – 2027")
+
     def test_new_page_directory_groups(self):
         for name, group in (("news", ""), ("guide", "page_group: navigation\n")):
             self.draft(name + ".md", f"---\ntype: page\ntitle: {name}\ndate: 2026-12-01\n{group}---\nBody")

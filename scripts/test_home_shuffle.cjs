@@ -37,12 +37,18 @@ async function check(browser, lang) {
       assert.equal(await link.getAttribute("target"), "_blank");
       assert.equal(await link.locator("img").getAttribute("src"), "https://idea.acemap.cn/" + key + "-favicon.svg");
     }
-    assert.match(await works.locator('[data-work="deepreport"] small').innerText(), /旧版归档|Legacy archive/);
+    assert.doesNotMatch(await works.locator('[data-work="deepreport"] small').innerText(), /归档|archive/i);
+    assert.match(await works.locator('[data-work="idealens"] small').innerText(), /Idea 探索与生成|Idea exploration and generation/);
     const acemap = works.locator('[data-work="acemap"]');
     assert.equal(await acemap.getAttribute("href"), "https://acemap.info/");
     assert.equal(await acemap.getAttribute("target"), "_blank");
     assert.equal(await acemap.locator("img").getAttribute("src"), "https://acemap.info/Acemap/logo.mini.svg");
-    assert.match(await acemap.locator("small").innerText(), lang === "zh" ? /项目参与者/ : /Project contributor/);
+    assert.equal(await acemap.locator("small").innerText(), lang === "zh" ? "Web · 论文搜索引擎" : "Web · Research paper search engine");
+    assert.equal(await page.locator(".stats-row a span").first().innerText(), lang === "zh" ? "文章" : "Posts");
+    const tags = new URL(await page.locator(".stats-row a").last().evaluate(a => a.href));
+    assert.equal(tags.pathname.replace(/index\.html$/, ""), "/" + lang + "/categories/");
+    assert.equal(tags.hash, "#tags");
+    assert.match(await (await page.request.get(tags.href)).text(), /id="tags"/);
     assert.ok(await works.evaluate(el => Boolean(el.previousElementSibling?.querySelector(".page-strip"))));
     const archive = new URL(lang + "/archive/", base);
     const html = await (await page.request.get(archive.href)).text();

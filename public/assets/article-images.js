@@ -1,4 +1,4 @@
-import {ordinaryClick, imageViewer} from "./image-viewer.js?v=1";
+import {ordinaryClick, imagePoint, imageViewer} from "./image-viewer.js?v=2";
 
 const content = document.querySelector("[data-post-reader] .article-content");
 const dialog = document.querySelector(".shot-dialog");
@@ -27,13 +27,34 @@ if (content && typeof dialog?.showModal === "function") {
       link.setAttribute("aria-haspopup", "dialog");
     }
   }
-  content.addEventListener("click", event => {
-    if (event.defaultPrevented || !ordinaryClick(event)) return;
-    const link = event.target.closest("a");
-    const img = originals.get(link);
-    if (!img) return;
+  // Do not wrap figures or change article layout, and never take over other native controls.
+  const standalone = new Set();
+  for (const img of content.querySelectorAll("img[src]")) {
+    if (img.closest("a,button,label,summary,[role=button],[role=link],[onclick],[tabindex],[aria-hidden=true],.katex,pre,code") ||
+        img.matches("[usemap],.emoji,.wp-smiley,[role=presentation],[role=none],.ql-img-inline-formula,.ql-img-displayed-equation") ||
+        !/^https?:$/.test(urlOf(img.currentSrc || img.src)?.protocol)) continue;
+    if (["width","height"].some(attr => { const n = Number(img.getAttribute(attr)); return n > 0 && n <= 24; })) continue;
+    img.tabIndex = 0;
+    img.setAttribute("role", "button");
+    img.setAttribute("aria-haspopup", "dialog");
+    img.setAttribute("aria-label", (document.documentElement.lang === "en" ? "Enlarge image" : "放大图片") +
+      (img.alt ? ": " + img.alt : ""));
+    standalone.add(img);
+  }
+  function open(event, trigger, img, pointer) {
     event.preventDefault();
     const caption = img.alt.trim() || img.closest("figure")?.querySelector("figcaption")?.textContent.trim();
-    openImage(link, caption || (document.documentElement.lang === "en" ? "Image" : "图片"));
+    const url = trigger === img ? (img.currentSrc || img.src) : trigger.href;
+    openImage(trigger, caption || (document.documentElement.lang === "en" ? "Image" : "图片"), url,
+      pointer ? imagePoint(img, event) : null);
+  }
+  content.addEventListener("click", event => {
+    if (event.defaultPrevented || !ordinaryClick(event)) return;
+    const trigger = standalone.has(event.target) ? event.target : event.target.closest("a");
+    const img = standalone.has(trigger) ? trigger : originals.get(trigger);
+    if (img) open(event, trigger, img, event.detail > 0);
+  });
+  content.addEventListener("keydown", event => {
+    if (!event.repeat && ["Enter"," "].includes(event.key) && standalone.has(event.target)) open(event, event.target, event.target, false);
   });
 }

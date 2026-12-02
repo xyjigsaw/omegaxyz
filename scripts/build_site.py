@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261202-pages-plates"
+ASSET_VERSION = "20261203-reader-search-cards"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
     ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "webhistory")),
@@ -160,7 +160,7 @@ I18N = {
         "all_posts": "全部文章",
         "all_pages": "全部页面",
         "language": "English",
-        "search_placeholder": "搜索文章、页面、分类和标签…",
+        "search_placeholder": "搜索文章、页面、分类、标签和产品…",
         "explore": "探索知识库",
         "intro": "OmegaXYZ",
         "archive_search_placeholder": "搜索标题、摘要、标签...",
@@ -216,7 +216,7 @@ I18N = {
         "all_posts": "All Posts",
         "all_pages": "All Pages",
         "language": "中文",
-        "search_placeholder": "Search posts, pages, categories and tags…",
+        "search_placeholder": "Search posts, pages, topics and products…",
         "explore": "Explore the archive",
         "intro": "OmegaXYZ",
         "archive_search_placeholder": "Search titles, summaries, and tags...",
@@ -1582,7 +1582,7 @@ def render_home_directory(site, lang, current, by_route):
 
     dated = sorted({p["date"][:4] for p in posts})
     captions = {
-        "article-graph": amount(len(posts), "篇文章", "article", "articles"),
+        "article-graph": amount(len(posts), "篇文章", "post", "posts"),
         "archive": " – ".join(dict.fromkeys((dated[0], dated[-1]))) if dated else "",
         "webhistory": amount(len(TIMELINE), "条大事记", "milestone", "milestones"),
         "apps": "iPad 与 iPhone" if zh else "iPad & iPhone",
@@ -1606,8 +1606,8 @@ def render_home_directory(site, lang, current, by_route):
                 continue
             items.append(directory_link(site, route, href, title, captions.get(route, ""), external=route == "about"))
         if items:
-            groups.append(f'<section class="home-directory-group"><h3>{esc(group_zh if zh else group_en)}'
-                          f'<small>{len(items):02}</small></h3><ul>{"".join("<li>" + link + "</li>" for link in items)}</ul></section>')
+            groups.append(f'<section class="home-directory-group"><h3>{esc(group_zh if zh else group_en)}</h3>'
+                          f'<ul>{"".join("<li>" + link + "</li>" for link in items)}</ul></section>')
     return (f'<section class="band home-directory" aria-labelledby="home-pages"><div class="section-head">'
             f'<h2 id="home-pages">{esc(I18N[lang]["pages"])}</h2><a class="directory-all" href="/{lang}/pages/">'
             f'{esc(I18N[lang]["all_pages"])} <span aria-hidden="true">→</span></a></div>'
@@ -1693,7 +1693,7 @@ def render_home(site, lang, current=None):
     search_index = rel_url(current, OUT / f"{lang}/search-index.json")
     stat_archive = rel_url(current, path_to_file(archive_path(lang)))
     stat_pages = rel_url(current, path_to_file(f"{lang}/pages/"))
-    stat_tags = rel_url(current, path_to_file(f"{lang}/tags/"))
+    stat_tags = rel_url(current, path_to_file(f"{lang}/categories/")) + "#tags"
     stat_comment = rel_url(current, path_to_file(f"{lang}/comment/"))
     stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{esc(t["message"])}</span></a></li>'
     body = f"""
@@ -1726,7 +1726,7 @@ def render_home(site, lang, current=None):
         </div>
       </section>
       <ul class="stats-row" aria-label="Site statistics">
-        <li><a href="{stat_archive}"><strong>{stats['posts']}</strong><span>{esc(t['archive'])}</span></a></li>
+        <li><a href="{stat_archive}"><strong>{stats['posts']}</strong><span>{"文章" if lang == "zh" else "Posts"}</span></a></li>
         <li><a href="{stat_pages}"><strong>{stats['pages']}</strong><span>{esc(t['pages'])}</span></a></li>
         {stat_third}
         <li><a href="{stat_tags}"><strong>{stats['tags']}</strong><span>{esc(t['tags'])}</span></a></li>
@@ -1985,7 +1985,7 @@ def render_entry(entry, lang, legacy, site, sections=None, fragment=None, modifi
     if is_privacy_page:
         page_class += " layout-solo privacy-page"
     split_discussion = bool(related and discussion and not is_privacy_page)
-    article_images = entry["type"] == "post" and re.search(r"<img\b", content, re.I) and re.search(r"<a\b", content, re.I)
+    article_images = entry["type"] == "post" and bool(re.search(r"<img\b", content, re.I))
     if split_discussion:
         page_class += " post-with-discussion"
     sidebar_html = ""
@@ -2501,15 +2501,13 @@ def render_pages_index(site, lang):
         if key == "products":
             members.sort(key=lambda page: page["url"] != "apps/")
         cards = "".join(render_page_card(site, page, lang, current) for page in members)
-        count = len(members)
         if key == "site":
             zh = lang == "zh"
             cards += directory_link(site, "about", ABOUT_URL, "关于我" if zh else "About Me",
                                     "徐奕的研究、论文与项目。" if zh else "Yi Xu’s research, publications and projects.",
                                     meta='<span class="page-card-date">cv.omegaxyz.com</span>', external=True, full=True)
-            count += 1
         sections.append(f'<section class="page-group" data-group="{key}" aria-labelledby="group-{key}">'
-                        f'<h2 id="group-{key}">{esc(PAGE_GROUPS[key][lang])} <small>{count}</small></h2>'
+                        f'<h2 id="group-{key}">{esc(PAGE_GROUPS[key][lang])}</h2>'
                         f'<div class="page-card-grid">{cards}</div></section>')
     body = f"""
     <main class="wrap band pages-page directory-page">
@@ -2650,7 +2648,7 @@ def render_terms(site, lang):
                 f'<p class="atlas-note">{terrain_note}</p></div>{timeline}</section>'
                 f'<div class="section-head"><h2>{esc(I18N[lang]["categories"])}</h2></div>'
                 f'<div class="terms term-cloud category-cloud">{cloud_html}</div>'
-                f'<div class="section-head term-index-sub"><h2>{esc(I18N[lang]["tags"])}</h2></div>'
+                f'<div class="section-head term-index-sub" id="tags"><h2>{esc(I18N[lang]["tags"])}</h2></div>'
                 f'<div class="terms term-cloud tag-cloud">{tag_cloud_html}</div>'
                 '</main>'
             )
@@ -2702,7 +2700,7 @@ def render_search(site, lang):
         f'<button type="button" data-search-kind="{kind}" aria-pressed="{str(kind == "all").lower()}">'
         f'{zh if lang == "zh" else en} <span data-count>0</span></button>'
         for kind, zh, en in (("all", "全部", "All"), ("post", "文章", "Posts"), ("page", "页面", "Pages"),
-                             ("category", "分类", "Categories"), ("tag", "标签", "Tags"))
+                             ("category", "分类", "Categories"), ("tag", "标签", "Tags"), ("product", "产品", "Products"))
     )
     body = f"""
     <main class="wrap band search-page">

@@ -125,7 +125,7 @@ async function exercise(browser, lang) {
     const kinds = ["post","page","category","tag"];
     const expected = kinds.map(kind => index.filter(r => r.kind === kind &&
       [r.title,r.excerpt,r.tags,r.alternate,r.slug].some(s => s && s.toLowerCase().includes("python"))).length);
-    const totals = [expected.reduce((a,b) => a+b, 0), ...expected].map(String);
+    const totals = [expected.reduce((a,b) => a+b, 0), ...expected, 0].map(String);
     const searchLinks = p.locator("[data-search-results] a");
     for (const [i, k] of kinds.entries()) {
       await type(k).click();

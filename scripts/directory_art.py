@@ -56,7 +56,7 @@ def directory_art(route, posts, events):
     elif route == "about":
         art = ('<path class="art-guide" d="M16 25h145M16 72h145M38 9v78m40-78v78m58-78v78"/>'
                '<g stroke-width="5" stroke-linecap="square" transform="skewX(-9)">'
-               '<path d="M46 25l16 22 20-22M62 47v24M96 25l40 46m1-46L94 71"/></g>'
+               '<path d="M43 25l39 46m1-46L42 71M96 25l18 22 21-22M114 47v24"/></g>'
                '<path d="M21 18h8m-4-4v8m122 56h8m-4-4v8"/>')
     elif route == "privacy":
         art = ''.join(f'<path class="art-paper" d="M27 {y}l61-23 61 23-61 24z"/>' for y in (65, 55, 45))
