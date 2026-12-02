@@ -27,6 +27,8 @@ def build_manifest(urls):
     assets = []
     for url in urls:
         parsed = urlparse(url)
+        if not parsed.path.strip("/") or parsed.path.endswith("/"):
+            continue  # A CDN base URL in redirect code is not a media object.
         assets.append({
             "path": parsed.path.lstrip("/"),
             "url": url,
@@ -46,10 +48,10 @@ def main():
 
     root = Path(args.root)
     output = Path(args.output)
-    urls = collect_urls(root)
+    manifest = build_manifest(collect_urls(root))
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(build_manifest(urls), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {len(urls)} CDN media URLs to {output}")
+    output.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {manifest['count']} CDN media URLs to {output}")
 
 
 if __name__ == "__main__":
