@@ -54,18 +54,25 @@ async function checkScreenshots(page, lang) {
   assert.equal(await screen.evaluate(el => el === document.activeElement), true);
 }
 
-async function checkCardBackdrops(cards) {
-  assert.ok(await cards.count() > 0);
+async function checkDirectoryArt(cards) {
+  const art = {};
   for (const card of await cards.all()) {
-    assert.equal(await card.evaluate(el => {
-      const print = el.querySelector(':scope > .page-print[aria-hidden="true"]');
-      if (!print?.querySelector("svg")) return false;
-      const style = getComputedStyle(print);
-      return style.position === "absolute" && style.pointerEvents === "none" &&
-        style.zIndex === "-1" && Math.abs(print.offsetWidth - el.clientWidth) <= 1 &&
-        Math.abs(print.offsetHeight - el.clientHeight) <= 1;
-    }), true, "Artwork should cover the card behind its text, not occupy an icon slot");
+    const [slug, graphic] = await card.evaluate(el => {
+      const print = el.querySelector(':scope > .directory-art[aria-hidden="true"]');
+      const svg = print?.querySelector("svg");
+      if (!svg || !svg.children.length) return [];
+      const frame = el.getBoundingClientRect(), r = svg.getBoundingClientRect();
+      const fits = [...el.querySelectorAll("strong,small,.page-card-date")].every(text => {
+        const t = text.getBoundingClientRect();
+        return t.right <= r.left + 1 && t.bottom <= frame.bottom && text.scrollWidth <= text.clientWidth + 1;
+      });
+      return fits && frame.height >= 44 && r.width >= 60 && r.height >= 44 &&
+        getComputedStyle(print).pointerEvents === "none" ? [el.dataset.plate, svg.outerHTML] : [];
+    });
+    assert.ok(graphic, "Titles, dates and summaries must fit next to a visible illustration: " + await card.getAttribute("href"));
+    art[slug] = graphic;
   }
+  return art;
 }
 
 async function check(browser, lang, width, js) {
@@ -80,7 +87,7 @@ async function check(browser, lang, width, js) {
     await page.route("**/*", route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
     await page.goto(new URL(lang + "/pages/", base).href);
     const cards = page.locator(".page-card");
-    await checkCardBackdrops(cards);
+    const fullDirectoryArt = await checkDirectoryArt(cards);
     const groups = page.locator(".page-group");
     assert.deepEqual(await groups.evaluateAll(ns => ns.map(n => n.dataset.group)), ["site", "navigation", "products"]);
     for (const group of await groups.all()) {
@@ -93,8 +100,7 @@ async function check(browser, lang, width, js) {
     assert.equal(await about.locator("strong").innerText(), lang === "zh" ? "关于我" : "About Me");
     assert.deepEqual(await page.locator('.page-card:not([target="_blank"])').evaluateAll(as => as.map(a => new URL(a.href).pathname.replace(/index\.html$/, "")).sort()),
       index.filter(r => r.kind === "page").map(r => r.url).sort());
-    assert.ok(await groups.last().locator(".page-card").first().evaluate(a =>
-      a.classList.contains("page-card-lead") && a.pathname.endsWith("/apps/index.html")));
+    assert.ok(await groups.last().locator(".page-card").first().evaluate(a => a.pathname.endsWith("/apps/index.html")));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.locator('a.page-card[href*="/apps/"]').click();
     const posters = page.locator(".exhibit-poster"), works = page.locator(".exhibit-work");
@@ -148,6 +154,10 @@ async function check(browser, lang, width, js) {
     }
     await page.goto(new URL(lang + "/", base).href);
     const links = page.locator(".page-strip .page-link");
+    for (const link of await links.all()) {
+      assert.equal(await link.locator(".directory-art svg").evaluate(el => el.outerHTML),
+        fullDirectoryArt[await link.getAttribute("data-plate")]);
+    }
     const graph = page.locator('[data-plate="article-graph"]'), postCount = index.filter(r => r.kind === "post").length;
     assert.ok(await graph.locator(".map-nodes circle").count() > 1);
     assert.equal(parseInt(await graph.locator("small").textContent(), 10), postCount);

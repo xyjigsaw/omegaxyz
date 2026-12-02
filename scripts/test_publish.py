@@ -219,6 +219,8 @@ class Publishing(unittest.TestCase):
             self.assertEqual([s["data-group"] for s in doc.select(".page-group")], ["site", "navigation"])
             self.assertEqual([a["href"] for a in doc.select(".page-group .page-card")],
                              ["../news/index.html", "https://cv.omegaxyz.com/", "../guide/index.html"])
+            for route in ("news", "guide"):
+                self.assertIsNotNone(doc.select_one(f'[data-plate="{route}"] .directory-art svg path'))
         self.draft("typo.md", "---\ntype: page\ntitle: Typo\ndate: 2026-12-01\npage_group: prodcuts\n---\nBody")
         with self.assertRaisesRegex(ValueError, "typo.md.*page_group"):
             site.load_site()

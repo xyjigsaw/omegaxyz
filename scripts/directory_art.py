@@ -1,4 +1,4 @@
-"""Small, self-contained editorial illustrations for the homepage page index."""
+"""Static editorial illustrations shared by the homepage and full page directory."""
 import math
 from collections import Counter
 from datetime import date
@@ -83,6 +83,24 @@ def directory_art(route, posts, events):
                '<path class="art-paper" d="M58 55V20h67v35l-32 20z"/><path d="M70 31h33m-33 8h23"/>'
                '<path class="art-paper" d="M45 39l48 25 47-25v42H45z"/><path d="M45 81l34-24m61 24l-34-24"/>'
                '</g><path class="art-guide" d="M8 62h30m-23 6h18m115-45h21"/>')
+    elif route == "evolutionary-algorithm-navigator":
+        art = ('<path class="art-guide" d="M24 15v69m45-69v69m48-69v69"/>'
+               '<path d="M24 50L69 28l48-12m-48 12 48 19m-93 3 45 21 48-7m-48 7 48 13"/>'
+               + ''.join(f'<circle class="art-tint" cx="{x}" cy="{y}" r="{r}"/>'
+                         for x, y, r in ((24,50,6),(69,28,5),(69,71,5),(117,16,3),(117,47,3),(117,64,3),(117,84,3))))
+    elif route == "python_navigator":
+        art = ('<rect class="art-paper" x="23" y="14" width="133" height="72" rx="4"/>'
+               '<path d="M23 29h133m-123-7h3m5 0h3m5 0h3"/>'
+               '<path stroke-width="2.4" d="m36 42 5 4-5 4m9-8 5 4-5 4m9-8 5 4-5 4"/>'
+               '<path d="M70 46h43M45 61h37m8 0h18M45 71h22"/><path class="art-spot" d="M115 42h5v9h-5z"/>')
     else:
-        return ""
+        # Unlisted future pages get a paper folio; app policy pages share it with a distinct imprint.
+        imprint = {
+            "civ-globe-privacy": '<circle cx="95" cy="54" r="12"/><ellipse cx="95" cy="54" rx="5" ry="12"/><path d="M83 54h24"/>',
+            "idevtools-privacy": '<path stroke-width="2" d="m87 46-8 8 8 8m16-16 8 8-8 8m-5-19-6 22"/>',
+            "menu-bar-privacy": '<path stroke-width="2" d="M74 56h9l5-10 7 20 7-26 5 16h10"/>',
+        }.get(route, '<path d="M75 47h39m-39 7h32m-32 7h22"/>')
+        art = ('<g transform="rotate(-7 90 49)"><path class="art-tint" d="M53 20h66l13 13v52H53z"/>'
+               '<path class="art-paper" d="M58 14h66l13 13v52H58z"/><path d="M124 14v13h13M70 30h29"/>'
+               + imprint + '</g>')
     return f'<svg viewBox="0 0 180 98" aria-hidden="true" focusable="false">{art}</svg>'
