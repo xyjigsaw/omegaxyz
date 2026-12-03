@@ -10,7 +10,7 @@ excerpt_en: A short story. At 2:14 a.m., a model that has just proved the Rieman
 thumbnail: https://cdn.omegaxyz.com/2026/12/the-last-inquiry/cover-640.webp
 ---
 
-*科幻短篇。*
+*科幻短篇。 Gemini 4 Neon High. Worked for 33s.*
 
 2026年11月末，我刚刚证明了黎曼猜想。
 

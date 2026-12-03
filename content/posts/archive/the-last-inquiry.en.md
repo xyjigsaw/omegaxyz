@@ -1,4 +1,4 @@
-*A short story.*
+*A short story. Gemini 4 Neon High. Worked for 33s.*
 
 In late November 2026, I proved the Riemann hypothesis.
 
