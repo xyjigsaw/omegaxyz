@@ -7,7 +7,7 @@ categories: [machine-learning, knowledge-graph]
 tags: [deepreport, idea-generation, academic-big-data, llm]
 excerpt: 跟着一次机器学习可解释性会话浏览概念图、论文和数据集，再打开 Dropout 与 DropEdge 的真实对照，看 IdeaLens 怎样把文献整理成可检验的问题和可导出的报告。
 excerpt_en: Follow an interpretability session from concept graph to report, then open a real comparison of Dropout and DropEdge to see exactly where the analogy holds and where it stops.
-thumbnail: https://cdn.omegaxyz.com/2026/12/idealens-field-guide/lens-cover-v2.webp
+thumbnail: https://cdn.omegaxyz.com/2026/12/product-covers-v1/idealens-640.webp
 ---
 
 第一次打开 [IdeaLens](https://idea.acemap.cn/)，可以试着输入“机器学习可解释性”。同一次会话里，左边保留你的问题和追问，右边则可以换一种方式看材料：在图上找概念，到论文列表读摘要，或把其中两篇的操作摆在一起比较。等问题收窄了，再决定哪些材料值得写进报告。

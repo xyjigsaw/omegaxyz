@@ -8,7 +8,7 @@ categories: [APP开发|app|App Development, 技术域|tech|Technology]
 tags: [iOS|ios|iOS, iPad|ipad|iPad, Picture in Picture|picture-in-picture|Picture in Picture, 剪切板|clipboard|Clipboard]
 excerpt: Menu Bar 是一款专为 iPad 与 iPhone 设计的轻量级悬浮系统工具，通过画中画常驻显示网络速度、CPU、内存、剪切板等信息。
 excerpt_en: Menu Bar is a lightweight floating system utility for iPad and iPhone that keeps network speed, CPU, memory, clipboard, and other status information visible through Picture in Picture.
-thumbnail: https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-ipad-pro-floating-dashboard.png
+thumbnail: https://cdn.omegaxyz.com/2026/12/product-covers-v1/menu-bar-640.webp
 ---
 
 Menu Bar 是一款专为 iPad 与 iPhone 设计的轻量级悬浮系统工具。它借助 Picture in Picture（画中画）技术，把网络速度、CPU、内存、剪切板等信息以小型悬浮窗口的形式常驻显示，让移动设备也拥有类似桌面系统 Menu Bar 的实时状态体验。

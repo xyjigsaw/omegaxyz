@@ -8,7 +8,7 @@ categories: [APP开发|app|App Development, 技术域|tech|Technology]
 tags: [iOS|ios|iOS, iPad|ipad|iPad, Safari|safari|Safari, DevTools|devtools|DevTools, Web开发|web|Web Development, JavaScript|javascript|JavaScript]
 excerpt: iDevTools 让 Safari 也能像 Chrome 一样查看元素、监控网络请求和调试网页，把 iPad 上缺失的开发者工具补上。
 excerpt_en: iDevTools brings a Chrome DevTools-like inspection workflow to Safari on iPad, making it possible to inspect elements, monitor network requests, and debug pages without leaving iPadOS.
-thumbnail: https://cdn.omegaxyz.com/2026/06/idevtools-ipad-elements.webp
+thumbnail: https://cdn.omegaxyz.com/2026/12/product-covers-v1/idevtools-640.webp
 ---
 
 如果你是一名前端开发者，应该很熟悉这样的场景：
