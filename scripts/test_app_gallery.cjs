@@ -169,9 +169,9 @@ async function check(browser, lang, width, js) {
     for (const section of await page.locator(".home-directory-group").all()) {
       assert.equal(await section.locator("h3 small").count(), 0);
     }
-    assert.deepEqual(await links.evaluateAll(as => as.map(a =>
-      a.hostname === location.hostname ? a.pathname.split("/")[2] : a.hostname)),
-      ["article-graph","archive","webhistory","apps","cv.omegaxyz.com","privacy","comment","friends","makefriends"]);
+    assert.deepEqual(await page.locator(".home-directory-group").evaluateAll(groups => groups.map(group =>
+      [...group.querySelectorAll(".page-link")].map(a => a.hostname === location.hostname ? a.pathname.split("/")[2] : a.hostname))),
+      [["article-graph","archive","apps"],["webhistory","cv.omegaxyz.com","privacy"],["comment","friends","makefriends"]]);
     assert.ok(await links.evaluateAll(as => as.every(a => {
       const r = a.getBoundingClientRect(), title = a.querySelector("strong"), caption = a.querySelector("small");
       const art = a.querySelector(".directory-art svg").getBoundingClientRect();

@@ -31,8 +31,8 @@ SITE_URL = "https://omegaxyz.com"
 ASSET_VERSION = "20261203-directory-headings"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
-    ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "webhistory")),
-    ("本站与作者", "Site & Author", ("apps", "about", "privacy")),
+    ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "apps")),
+    ("本站与作者", "Site & Author", ("webhistory", "about", "privacy")),
     ("交流与友链", "Community", ("comment", "friends", "makefriends")),
 )
 SITE_START_DATE = "2017-04-18"
