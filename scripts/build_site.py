@@ -87,6 +87,10 @@ PAGE_ROUTE_GROUPS = {
     **dict.fromkeys(("archive", "article-graph", "python_navigator", "evolutionary-algorithm-navigator"), "navigation"),
     **dict.fromkeys(("apps", "civ-globe-privacy", "menu-bar-privacy", "idevtools-privacy"), "products"),
 }
+PAGE_DIRECTORY_ORDER = {
+    "site": {"webhistory": -2, ABOUT_URL: -1, "privacy": 1},
+    "products": {"apps": -1},
+}
 
 FOOTER_LINKS = [
     ("AI研习社", "https://www.yanxishe.com/"),
@@ -2493,17 +2497,18 @@ def render_pages_index(site, lang):
     for key, members in groups.items():
         if not members and key != "site":
             continue
-        if key == "products":
-            members.sort(key=lambda page: page["url"] != "apps/")
-        cards = "".join(render_page_card(site, page, lang, current) for page in members)
+        cards = [(page["url"].strip("/"), render_page_card(site, page, lang, current)) for page in members]
         if key == "site":
             zh = lang == "zh"
-            cards += directory_link(site, "about", ABOUT_URL, "关于我" if zh else "About Me",
-                                    "徐奕的研究、论文与项目。" if zh else "Yi Xu’s research, publications and projects.",
-                                    meta='<span class="page-card-date">cv.omegaxyz.com</span>', external=True, full=True)
+            about = directory_link(site, "about", ABOUT_URL, "关于我" if zh else "About Me",
+                                   "徐奕的研究、论文与项目。" if zh else "Yi Xu’s research, publications and projects.",
+                                   meta='<span class="page-card-date">cv.omegaxyz.com</span>', external=True, full=True)
+            cards.append((ABOUT_URL, about))
+        priority = PAGE_DIRECTORY_ORDER.get(key, {})
+        cards.sort(key=lambda card: priority.get(card[0], 0))
         sections.append(f'<section class="page-group" data-group="{key}" aria-labelledby="group-{key}">'
                         f'<h2 id="group-{key}">{esc(PAGE_GROUPS[key][lang])}</h2>'
-                        f'<div class="page-card-grid">{cards}</div></section>')
+                        f'<div class="page-card-grid">{"".join(markup for _, markup in cards)}</div></section>')
     body = f"""
     <main class="wrap band pages-page directory-page">
       <header class="section-head"><h1>{esc(I18N[lang]["all_pages"])}</h1><span class="directory-count">{len(pages)} {"个独立页面 · 1 个外链" if lang == "zh" else "standalone pages · 1 external link"}</span></header>

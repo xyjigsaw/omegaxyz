@@ -265,15 +265,17 @@ class Publishing(unittest.TestCase):
                     self.assertEqual(caption("archive"), "2024" if n == 1 else "2024 – 2027")
 
     def test_new_page_directory_groups(self):
-        for name, group in (("news", ""), ("guide", "page_group: navigation\n")):
+        for name, group in (("news", ""), ("guide", "page_group: navigation\n"), ("webhistory", ""),
+                            ("privacy", ""), ("apps", ""), ("idevtools-privacy", "")):
             self.draft(name + ".md", f"---\ntype: page\ntitle: {name}\ndate: 2026-12-01\n{group}---\nBody")
         model = site.load_site()
         for lang in ("zh", "en"):
             site.render_pages_index(model, lang)
             doc = BeautifulSoup((self.out/lang/"pages/index.html").read_text(), "html.parser")
-            self.assertEqual([s["data-group"] for s in doc.select(".page-group")], ["site", "navigation"])
+            self.assertEqual([s["data-group"] for s in doc.select(".page-group")], ["site", "navigation", "products"])
             self.assertEqual([a["href"] for a in doc.select(".page-group .page-card")],
-                             ["../news/index.html", "https://cv.omegaxyz.com/", "../guide/index.html"])
+                             ["../webhistory/index.html", "https://cv.omegaxyz.com/", "../news/index.html",
+                              "../privacy/index.html", "../guide/index.html", "../apps/index.html", "../idevtools-privacy/index.html"])
             for route in ("news", "guide"):
                 self.assertIsNotNone(doc.select_one(f'[data-plate="{route}"] .directory-art svg path'))
         self.draft("typo.md", "---\ntype: page\ntitle: Typo\ndate: 2026-12-01\npage_group: prodcuts\n---\nBody")
