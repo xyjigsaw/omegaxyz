@@ -16,7 +16,7 @@ RESEARCH_PRODUCTS = (
      "从概念关联找选题",
      "Find ideas in concept links"),
     ("acemap", "Acemap", "https://acemap.info/", "https://acemap.info/Acemap/logo.mini.svg", None,
-     "论文搜索引擎", "Research paper search engine"),
+     "论文搜索引擎", "Paper search engine"),
 )
 
 

@@ -44,7 +44,7 @@ async function check(browser, lang) {
     assert.equal(await acemap.getAttribute("href"), "https://acemap.info/");
     assert.equal(await acemap.getAttribute("target"), "_blank");
     assert.equal(await acemap.locator("img").getAttribute("src"), "https://acemap.info/Acemap/logo.mini.svg");
-    assert.equal(await acemap.locator("small").innerText(), lang === "zh" ? "Web · 论文搜索引擎" : "Web · Research paper search engine");
+    assert.equal(await acemap.locator("small").innerText(), lang === "zh" ? "Web · 论文搜索引擎" : "Web · Paper search engine");
     assert.equal(await page.locator(".stats-row a span").first().innerText(), lang === "zh" ? "文章" : "Posts");
     const tags = new URL(await page.locator(".stats-row a").last().evaluate(a => a.href));
     assert.equal(tags.pathname.replace(/index\.html$/, ""), "/" + lang + "/categories/");
