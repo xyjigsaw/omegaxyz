@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261203-directory-headings"
+ASSET_VERSION = "20261203-search-spacing"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
     ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "apps")),

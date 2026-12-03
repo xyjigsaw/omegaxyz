@@ -74,7 +74,34 @@ async function check(browser, lang, width) {
       if (term==="deep report") assert.equal(await shortcut.locator("a").first().getAttribute("href"),"https://idea.acemap.cn/#/original-home");
       if (term==="Menu Bar") assert.ok((await shortcut.locator("a").first().getAttribute("href")).startsWith("https://apps.apple.com/"+(lang==="zh"?"cn":"us")+"/"));
     }
+    const snapshot = async q => {
+      await input.fill(q);
+      return {
+        counts: await counts.allTextContents(),
+        links: await p.locator("[data-search-results] a").evaluateAll(as=>as.map(a=>a.getAttribute("href"))),
+        marks: await p.locator("[data-search-results] mark").allTextContents()
+      };
+    };
+    for (const variants of [
+      ["Menu Bar","menubar","MENU   BAR","menu-bar"],
+      ["menu b","menub","menu-b"],
+      lang === "zh" ? ["Menu Bar 隐私","menubar 隐私"] : ["Menu Bar privacy","menubar privacy"],
+      ["Machine Learning","machinelearning","machine-learning"]
+    ]) {
+      const expected = await snapshot(variants[0]);
+      assert.ok(expected.links.length, variants[0]);
+      if (variants[0] === "Menu Bar") {
+        assert.ok(expected.links.some(url=>url.includes("/menu-bar-privacy/")));
+        assert.ok(expected.marks.some(text=>/^menu bar$/i.test(text)));
+      }
+      for (const q of variants.slice(1)) assert.deepEqual(await snapshot(q),expected,q);
+    }
     await go("");
+    await input.fill("menubar");
+    await shortcut.first().waitFor();
+    const joined = await snapshot("menubar");
+    assert.deepEqual(await snapshot("Menu Bar"), joined);
+    assert.ok(joined.links.some(url=>url.includes("/menu-bar-privacy/")));
     await input.fill("IdeaLens");
     await shortcut.first().waitFor();
     await input.press("Enter");

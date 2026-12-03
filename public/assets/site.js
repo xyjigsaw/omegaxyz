@@ -597,6 +597,23 @@
     let index = [], ranked = [], matches = [], shown = 0, state = "idle", kind = "all";
     let pattern;
     const isTerm = (item) => item.kind === "category" || item.kind === "tag";
+    // Learn word boundaries from the catalog and bilingual topic names, not a hand-written list.
+    const compounds = new Map();
+    const rememberName = value => {
+      if (!value || !/^[a-z0-9]+(?:[ -]+[a-z0-9]+)*$/i.test(value)) return;
+      const words = value.replace(/([a-z]{2})([A-Z])/g, "$1 $2")
+        .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[ -]+/);
+      if (words.length < 2) return;
+      // Match while typing too: "menub" should behave like "menu b".
+      for (let i = 1; i < words.length; i++) {
+        const head = words.slice(0, i);
+        for (let n = 1; n <= words[i].length; n++) {
+          const prefix = [...head, words[i].slice(0, n)];
+          const joined = prefix.join("");
+          if (!compounds.has(joined)) compounds.set(joined, prefix);
+        }
+      }
+    };
     const highlighted = (tag, value) => {
       const node = document.createElement(tag);
       let last = 0;
@@ -746,20 +763,26 @@
       const literal = value => value.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
       // Treat single-letter language names such as C and R as words, not arbitrary substrings.
       const term = value => /^[a-z]$/i.test(value) ? "\\b" + literal(value) + "\\b" : literal(value);
-      const words = [...new Set(q.toLowerCase().split(/\s+/))];
-      const matcher = new RegExp(term(q), "i");
+      const tokens = q.toLowerCase().split(/\s+/)
+        .flatMap(w => compounds.get(productKey(w)) || [w]);
+      const words = [...new Set(tokens)];
+      const phrase = tokens.map((w, i) => {
+        const sep = i && /[a-z0-9]$/.test(tokens[i-1]) && /^[a-z0-9]/.test(w) ? "[\\s-]*" : "\\s+";
+        return (i ? sep : "") + (tokens.length === 1 ? term(w) : literal(w));
+      }).join("");
+      const matcher = new RegExp(phrase, "i");
+      const exact = new RegExp("^(?:" + phrase + ")$", "i");
       const parts = words.map(w => new RegExp(term(w), "i"));
-      pattern = new RegExp([term(q), ...words.sort((a,b) => b.length-a.length).map(term)].join("|"), "gi");
+      pattern = new RegExp([phrase, ...words.sort((a,b) => b.length-a.length).map(term)].join("|"), "gi");
       const exactTerms = [], partialTerms = [], exactTitles = [], inTitle = [], inOther = [];
       const mixedTitle = [], mixedFields = [];
-      const key = q.toLowerCase();
       index.forEach((item) => {
         if (isTerm(item)) {
           const names = [item.title, item.alternate, item.slug];
-          if (names.some((name) => name.toLowerCase() === key)) exactTerms.push(item);
+          if (names.some(name => exact.test(name))) exactTerms.push(item);
           else if (names.some((name) => matcher.test(name))) partialTerms.push(item);
           else if (parts.length > 1 && parts.every(rx => names.some(n => rx.test(n)))) mixedFields.push(item);
-        } else if (item.title.toLowerCase() === key) exactTitles.push(item);
+        } else if (exact.test(item.title)) exactTitles.push(item);
         else if (matcher.test(item.title)) inTitle.push(item);
         else if (matcher.test(item.tags) || matcher.test(item.excerpt)) inOther.push(item);
         else if (parts.length > 1 && parts.every(rx => rx.test(item.title))) mixedTitle.push(item);
@@ -783,6 +806,10 @@
         if (!response.ok) throw new Error("Search index unavailable");
         index = await response.json();
         if (!Array.isArray(index)) throw new Error("Invalid search index");
+        for (const product of products) rememberName(product.title);
+        for (const item of index) {
+          if (isTerm(item)) [item.title, item.alternate, item.slug].forEach(rememberName);
+        }
         state = "ready";
       } catch (error) {
         state = "error";
