@@ -39,6 +39,7 @@ SITE_START_DATE = "2017-04-18"
 SITE_TIMEZONE = timezone(timedelta(hours=8))
 LOGO_URL = CDN + "/2017/11/cropped-omegaxyzlogo.jpg"
 HOME_LOGO_URL = CDN + "/2020/01/AI-GIF.gif"
+NAV_LOGO_URL = CDN + "/2026/12/brand/nav-logo-180-v1.webp"
 FAVICON_URL = CDN + "/2020/02/omegaxyz-logo-100.png"
 GITHUB_URL = "https://github.com/xyjigsaw"
 GISCUS_REPO_OWNER = "xyjigsaw"
@@ -1311,7 +1312,6 @@ NAV_ICONS = {
 def nav(current_file, lang, title, alt_path):
     t = I18N[lang]
     other = "en" if lang == "zh" else "zh"
-    logo_url = HOME_LOGO_URL
     # One list of destinations for the desktop bar and the narrow-screen disclosure.
     links = [
         (t["home"], f"{lang}/", NAV_ICONS["home"]),
@@ -1342,7 +1342,7 @@ def nav(current_file, lang, title, alt_path):
     <header class="site-header">
       <nav class="nav">
         <a class="brand" href="{rel_url(current_file, path_to_file(f'{lang}/'))}">
-          <img src="{logo_url}" alt="" width="32" height="32">
+          <img src="{NAV_LOGO_URL}" alt="" width="32" height="32">
           <span class="brand-text"><strong>OmegaXYZ</strong></span>
         </a>
         <div class="nav-links">
@@ -2831,7 +2831,7 @@ def render_404(site):
   <header class="site-header">
     <nav class="nav">
       <a class="brand" href="/zh/" data-en-href="/en/">
-        <img src="{HOME_LOGO_URL}" alt="" width="40" height="40">
+        <img src="{NAV_LOGO_URL}" alt="" width="40" height="40">
         <span class="brand-text"><strong>OmegaXYZ</strong></span>
       </a>
       <div class="nav-links">
