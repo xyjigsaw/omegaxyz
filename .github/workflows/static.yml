@@ -50,6 +50,7 @@ jobs:
         run: |
           python -m pip install -r requirements-build.txt
           python -m unittest discover -s scripts -p 'test_*.py'
+          cp data/feed-state.json "$RUNNER_TEMP/previous-feed-state.json"
           WRITE_FEED_STATE=1 python scripts/build_site.py
           python scripts/check_site_indexes.py
           python scripts/generate_media_manifest.py
@@ -58,7 +59,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/publish-state"
           cp data/{feed-state,media-cdn,discussion-state}.json "$RUNNER_TEMP/publish-state/"
-          python scripts/check_live_release.py prepare "$GITHUB_SHA" "$RUNNER_TEMP/publish-state/receipt.json"
+          python scripts/check_live_release.py prepare "$GITHUB_SHA" "$RUNNER_TEMP/publish-state/receipt.json" "$RUNNER_TEMP/previous-feed-state.json"
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:

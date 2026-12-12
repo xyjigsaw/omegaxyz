@@ -120,6 +120,9 @@ content/my-post.en.html
 
 - 发布文章或正文型独立页面后，每个语言版本的网址末尾都有 `index.md`。只有文章在正文前后显示“打开 Markdown”和“复制 Markdown”；独立页面保留同样的正文地址，不展示按钮。不下载图片，保留其 CDN 地址、代码和 LaTeX；归档评论、Giscus 和访问统计不在导出范围内。无需手写或提交这些生成文件。
 - 当前语言的搜索索引（`/zh/search-index.json`、`/en/search-index.json`）中，可导出的条目还有 `markdown` 地址。网页头部也声明对应 Markdown、RSS 和 Atom 链接。
+- Agent 入口为 [llms.txt](https://omegaxyz.com/llms.txt)。每次构建均按发表日期倒序生成 [中文文章索引](https://omegaxyz.com/zh/articles.json) 和 [英文文章索引](https://omegaxyz.com/en/articles.json)，含摘要、日期、分类、标签、正文、Markdown 及另一语言的链接。独立页面仍使用搜索索引。这些文件不加入 sitemap，也不更改 robots 规则，普通读者打开网页时不会请求它们。
+- 归档、分类和全站搜索共享分词规则，从产品目录和双语分类、标签自动学习词间空格。手机归档可切换分类和标签，展开查看更多。文章的公式排版和代码高亮依赖按正文自动选择，不用在稿件里声明。
+- 本站隐私政策在 `content/privacy.zh.html` 和 `content/privacy.en.html`，服务有变动时请同步更新两版正文和 `content/extra_entries.json` 中的修改日期。各款应用另有独立政策。
 
 「全部页面」中的 iOS 应用展墙位于 `/zh/apps/` 和 `/en/apps/`。两种语言共用 `content/app-gallery.json`。新增截图时，在对应 App 的 `screens` 数组追加一项，包含 `device`（iPad 或 iPhone）、`src`（相对 CDN 根目录的预览图路径）及 `zh`、`en`（图片说明）。可用 `original` 指向更高分辨率的原图。第一张是默认展示图，优先使用 iPad 横屏；其余图片在切换时才加载，序号自动生成。不要把图片提交到仓库。图标仍位于 CDN 的 `2026/12/app-gallery/<key>-icon.webp`。未来新增展品时，也应有对应的双语 `<key>-privacy/` 页面，并更新展墙在 `content/extra_entries.json` 的摘要。
 - 中文：[RSS](https://omegaxyz.com/zh/rss.xml)、[Atom](https://omegaxyz.com/zh/atom.xml)；英文：[RSS](https://omegaxyz.com/en/rss.xml)、[Atom](https://omegaxyz.com/en/atom.xml)。页脚有当前语言的订阅入口。两种格式各提供最近发布或更新的 50 条摘要，链接回正式网页。搜索、文章列表、图谱和留言讨论不作为稿件推送。
@@ -174,7 +177,7 @@ python3 scripts/upload_r2.py \
   --bucket omegaxyz-image
 ```
 
-不要把 Cloudflare token、S3 key、`.cache/`、`.media/`、原始备份包、翻译缓存或上传缓存提交到 GitHub。`data/` 目录里只提交 `site.json`、`media-cdn.json` 和 `feed-state.json`。
+不要把 Cloudflare token、S3 key、`.cache/`、`.media/`、原始备份包、翻译缓存或上传缓存提交到 GitHub。`data/` 目录只保留迁移数据 `site.json` 和自动维护的 `media-cdn.json`、`feed-state.json`、`discussion-state.json`。
 
 新文章引用 CDN 媒体时，不需要手动修改 `data/site.json` 或 `data/media-cdn.json`。前者是旧 WordPress 的迁移数据；后者由 GitHub Actions 扫描构建产物后自动更新。换机器写文章只需 clone 仓库，不需要下载已有媒体。若要在本地检查 CDN 清单，可以先构建再运行：
 
@@ -248,7 +251,9 @@ python3 scripts/generate_media_manifest.py
 
 1. **build**：验证稿件和保留路径，构建双语页面、媒体清单和订阅，检查全站布局、交互及归档评论的编号和顺序。不要用 `feed/`、`comments/`、旧工具地址或其他系统入口做 page 的网址。
 2. **deploy**：只把通过检查、未被新稿取代的版本发往 Pages。后续的纯 README 修改不会阻断在途发布。
-3. **verify-and-archive**：从 `omegaxyz.com` 读取发布版本、中英文首页、站点地图、脚本、Markdown、RSS/Atom、旧订阅和评论锚点，与构建产物比对。验收通过后，才归档新稿并回写订阅状态、CDN 清单和公开的讨论计数与编号。如无需回写，不产生机器人提交。
+3. **verify-and-archive**：从 `omegaxyz.com` 核对发布版本、中英文首页、站点地图、主脚本、样式表、Agent 索引、Markdown、RSS/Atom、旧订阅和评论锚点。对比前后正文状态，每个语言最多抽查 6 个新增或修改的页面（包括旧文）的版本标记和规范网址。验收通过才归档新稿并回写订阅状态、CDN 清单和公开的讨论计数与编号。如无需回写，不产生机器人提交。
+
+独立的 `maintenance.yml` 计划于每天北京时间 03:23 运行，也可在 Actions 手动运行。它在临时环境中比较公开讨论快照，只有计数或编号变化才触发上述完整发布流程；不自行提交文件。另检查双语页面中外站图片的可用性，并按 URL 分成七批轮查本站 CDN 的图片。查看这次任务的警告即可，远端超时或不可达不影响发文。
 
 如果最后两步遇到临时故障，在该次运行选择 **Re-run failed jobs**。7 天内会复用对应构建产物；过期后，从当前 `master` 手动运行整个工作流。已经归档的稿件不会重复移动；中途出现新稿时，旧任务不会覆盖新稿。修改已发布文章的正文或译文后，那一版的 Atom、站点地图和文章结构化信息使用同一修改日期。
 

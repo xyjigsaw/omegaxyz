@@ -117,6 +117,15 @@ def main():
         graph = json.loads(graph_file.read_text(encoding="utf-8"))
         nodes, terms = graph["nodes"], graph["terms"]
         expected = {row["url"] for row in rows if row["kind"] == "post"}
+        guide = (OUT / "llms.txt").read_text(encoding="utf-8")
+        assert f"{SITE_URL}/{lang}/articles.json" in guide
+        articles = json.loads((OUT / lang / "articles.json").read_text(encoding="utf-8"))
+        assert len(articles) == len(expected) and {a["url"] for a in articles} == {SITE_URL + p for p in expected}
+        assert [a["published"] for a in articles] == sorted((a["published"] for a in articles), reverse=True)
+        for a in articles:
+            assert a["url"] in documents and a["markdown"] == a["url"] + "index.md"
+            assert a["alternate"] in urls and a["alternate"] != a["url"]
+            assert a["published"] <= a["updated"] == dates[a["url"]]
         assert len(nodes) == len(expected) and {n["url"] for n in nodes} == expected
         counts = [0] * len(terms)
         for i, n in enumerate(nodes):

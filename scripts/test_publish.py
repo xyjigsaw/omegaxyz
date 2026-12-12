@@ -61,6 +61,20 @@ class Publishing(unittest.TestCase):
         self.assertEqual(text, "Show <code>$x$</code>, <code>code ` $$y$$</code>, then $a_b$ and <strong>bold</strong>.")
         self.assertNotIn("\x00", text)
 
+    def test_reader_dependencies_follow_rendered_content(self):
+        for body, math, code in [
+            ("<p>Plain text and <code>$x$</code></p>", False, False),
+            (r"<p>\[x^2\]</p>", True, False),
+            (r"<pre><code>$x$</code></pre>", False, True),
+            (r"<pre>code</pre><p>$x$</p>", True, True),
+            (r"<p>&#92;(x&#92;)</p>", True, False),
+        ]:
+            page = site.layout(self.out / "zh/post/index.html", "zh", "Test", body, article_assets=True)
+            self.assertEqual("katex.min.css" in page, math)
+            self.assertEqual("auto-render.min.js" in page, math)
+            self.assertEqual("highlight.min.js" in page, code)
+            self.assertIn('property="og:type" content="article"', page)
+
     def test_reserved_aliases_do_not_get_overwritten(self):
         for url in ("feed", "feed/atom", "comments/feed", "wp-content/uploads/hello", "idaily", "mypage/wallpaper"):
             self.draft("new.md", f"---\ntitle: Test\ndate: 2026-12-01\ntype: page\nurl: {url}\n---\nBody")

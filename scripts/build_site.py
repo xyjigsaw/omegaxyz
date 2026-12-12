@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 from article_graph import build_graph
-from app_gallery import gallery_body, gallery_strip, product_shortcuts, shot_dialog
+from app_gallery import gallery_body, gallery_strip, product_shortcuts, products, shot_dialog
 from article_sections import add_sections
 from archive_posts import archive_plan, is_post
 from directory_art import directory_art
@@ -28,7 +28,7 @@ PUBLIC = ROOT / "public"
 OUT = ROOT / "docs"
 CDN = "https://cdn.omegaxyz.com"
 SITE_URL = "https://omegaxyz.com"
-ASSET_VERSION = "20261203-search-spacing"
+ASSET_VERSION = "20261212-readers"
 ABOUT_URL = "https://cv.omegaxyz.com/"
 HOME_PAGE_ROUTES = (
     ("阅读与探索", "Reading & Discovery", ("article-graph", "archive", "apps")),
@@ -1438,13 +1438,19 @@ ADSENSE_SCRIPT = (
     '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?'
     'client=ca-pub-1034651202564955" crossorigin="anonymous"></script>'
 )
-ARTICLE_ASSETS = (
-    """
+MATH_ASSETS = """
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js"></script>"""
+CODE_ASSETS = """
   <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/languages/matlab.min.js"></script>"""
-)
+
+
+def needs_math(body):
+    # Use the same opening delimiters and ignored elements as KaTeX auto-render.
+    text = re.sub(r"<(pre|code|script|style|textarea)\b[^>]*>.*?</\1>", "", body, flags=re.I | re.S)
+    text = html.unescape(re.sub(r"<[^>]+>", "", text))
+    return r"\(" in text or r"\[" in text or text.count("$") >= 2
 
 
 def reader_tools(lang):
@@ -1461,14 +1467,23 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
     katex = "https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css"
     desc = description or I18N[lang]["intro"]
     canonical = site_url_for_file(current_file)
+    revision = os.getenv("GITHUB_SHA", "")
+    release_meta = f'<meta name="site-revision" content="{revision}">' if re.fullmatch("[a-f0-9]{40}", revision) else ""
     other = "en" if lang == "zh" else "zh"
     alternate = site_url_for_file(path_to_file(alt_path)) if alt_path else site_url_for_file(path_to_file(f"{other}/"))
     og_image = image or LOGO_URL
+    page_title = f"{title} · OmegaXYZ"
+    if current_file == path_to_file(f"{lang}/"):
+        page_title = ("OmegaXYZ · 徐奕的技术与研究笔记" if lang == "zh"
+                      else "OmegaXYZ · Research & Engineering Notes")
+    math_assets = article_assets and needs_math(body)
     head_katex = (
         '\n  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>'
         f'\n  <link rel="stylesheet" href="{katex}">'
-    ) if article_assets else ""
-    body_assets = ARTICLE_ASSETS if article_assets else ""
+    ) if math_assets else ""
+    body_assets = MATH_ASSETS if math_assets else ""
+    if article_assets and re.search(r"<pre\b", body, re.I):
+        body_assets += CODE_ASSETS
     version = {"article-graph": "20261127-graph-day1", "article-contents": "20261202-single-outline"}.get(feature, ASSET_VERSION)
     feature_css = f'<link rel="stylesheet" href="/assets/{feature}.css?v={version}">' if feature else ""
     feature_js = f'<script type="module" src="/assets/{feature}.js?v={version}"></script>' if feature else ""
@@ -1484,13 +1499,13 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8">{release_meta}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://cdn.omegaxyz.com">
   <link rel="preconnect" href="https://cv.omegaxyz.com">
   {THEME_SCRIPT}
   {ADSENSE_SCRIPT}
-  <title>{esc(title)} · OmegaXYZ</title>
+  <title>{esc(page_title)}</title>
   <meta name="description" content="{esc(desc)}">
   <meta name="theme-color" content="#008d98">
   <link rel="canonical" href="{esc(canonical)}">
@@ -1501,12 +1516,12 @@ def layout(current_file, lang, title, body, description="", alt_path="", article
   {reader_head}
   <meta property="og:site_name" content="OmegaXYZ">
   <meta property="og:type" content="{'article' if article_assets else 'website'}">
-  <meta property="og:title" content="{esc(title)} · OmegaXYZ">
+  <meta property="og:title" content="{esc(page_title)}">
   <meta property="og:description" content="{esc(desc)}">
   <meta property="og:url" content="{esc(canonical)}">
   <meta property="og:image" content="{esc(og_image)}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{esc(title)} · OmegaXYZ">
+  <meta name="twitter:title" content="{esc(page_title)}">
   <meta name="twitter:description" content="{esc(desc)}">
   <meta name="twitter:image" content="{esc(og_image)}">
   <link rel="icon" href="{FAVICON_URL}" type="image/png">
@@ -1694,7 +1709,7 @@ def render_home(site, lang, current=None):
     stat_pages = rel_url(current, path_to_file(f"{lang}/pages/"))
     stat_tags = rel_url(current, path_to_file(f"{lang}/categories/")) + "#tags"
     stat_comment = rel_url(current, path_to_file(f"{lang}/comment/"))
-    stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{esc(t["message"])}</span></a></li>'
+    stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{"全站评论" if lang == "zh" else "Comments"}</span></a></li>'
     body = f"""
     <main class="wrap home-edition">
       <div class="omega-stage" data-scene="omega" data-peaks="{','.join(str(t['count']) for t in sorted(term_counts.values(), key=lambda t: -t['count']))}" aria-hidden="true"></div>
@@ -2364,6 +2379,20 @@ def archive_month_chart(posts, lang):
       </div><ol aria-label="{title}">{"".join(bars)}</ol></section>'''
 
 
+def search_terms(entry, lang):
+    return " ".join(dict.fromkeys(term_label(t, language) for t in entry["tags"] + entry["categories"]
+                                   for language in (lang, "en" if lang == "zh" else "zh")))
+
+
+def archive_names(site, lang):
+    # Share the search catalog's word boundaries without fetching the entire index.
+    names = [p["name"] for p in products(lang, any(e["url"] == "apps/" for e in site["entries"]))]
+    for key in ("categories", "tags"):
+        for t in group_terms(site["entries"], key)[1].values():
+            names.extend((term_label(t, lang), term_label(t, "en" if lang == "zh" else "zh"), t["slug"]))
+    return esc(json.dumps(list(dict.fromkeys(names)), ensure_ascii=False))
+
+
 def render_archive(site, lang):
     posts = sort_post_stream([e for e in site["entries"] if e["type"] == "post"])
     current = path_to_file(archive_path(lang))
@@ -2391,7 +2420,7 @@ def render_archive(site, lang):
         for term in top_tags
     )
     body = f"""
-    <main class="wrap band archive-page" data-archive>
+    <main class="wrap band archive-page" data-archive data-search-names="{archive_names(site, lang)}">
       <div class="section-head">
         <div class="archive-heading"><h1>{esc(I18N[lang]["all_posts"])}</h1>
           <a class="archive-graph-link" href="/{lang}/article-graph/" aria-label="{"文章关联图谱" if lang == "zh" else "Article Graph"}" title="{"文章关联图谱" if lang == "zh" else "Article Graph"}">
@@ -2417,12 +2446,16 @@ def render_archive(site, lang):
       </section>
       <div class="archive-filter-frame">
         <section class="archive-filters" aria-label="{esc(I18N[lang]["all_posts"])}">
-          <div class="filter-group filter-group-all">{all_chip}</div>
-          <div class="filter-group">
+          <div class="filter-group filter-group-all">{all_chip}
+            <button type="button" data-filter-panel="category" aria-controls="filter-categories">{I18N[lang]["categories"]} <span>{len(top_categories)}</span></button>
+            <button type="button" data-filter-panel="tag" aria-controls="filter-tags">{I18N[lang]["tags"]} <span>{len(top_tags)}</span></button>
+            <button type="button" data-expand-filter aria-expanded="false"></button>
+          </div>
+          <div class="filter-group" id="filter-categories">
             <h2>{esc(I18N[lang]["categories"])}</h2>
             <div>{category_chips}</div>
           </div>
-          <div class="filter-group">
+          <div class="filter-group" id="filter-tags">
             <h2>{esc(I18N[lang]["tags"])}</h2>
             <div>{tag_chips}</div>
           </div>
@@ -2443,14 +2476,8 @@ def render_archive(site, lang):
 
 def render_archive_item(entry, lang, current, interactive=False):
     href = rel_url(current, path_to_file(entry_path(entry, lang)))
-    terms = entry["categories"] + entry["tags"]
     pills = render_term_pills(entry, lang, current, 3, 4)
     if interactive:
-        search_text = " ".join(
-            [entry[f"title_{lang}"], entry[f"excerpt_{lang}"]]
-            + [term_label(t, lang) for t in terms]
-            + [t["slug"] for t in terms]
-        ).lower()
         category_slugs = " ".join(t["slug"] for t in entry["categories"])
         tag_slugs = " ".join(t["slug"] for t in entry["tags"])
         attrs = (
@@ -2460,7 +2487,7 @@ def render_archive_item(entry, lang, current, interactive=False):
             f' data-pinned="{str(is_pinned(entry)).lower()}" data-pin-order="{post_pin_order(entry)}"'
             f' data-categories="{esc(category_slugs)}"'
             f' data-tags="{esc(tag_slugs)}"'
-            f' data-search="{esc(search_text)}"'
+            f' data-search="{esc(entry[f"excerpt_{lang}"])}" data-topics="{esc(search_terms(entry, lang))}"'
         )
     else:
         attrs = ""
@@ -2531,6 +2558,7 @@ def group_terms(entries, key):
 
 
 def render_terms(site, lang):
+    names = archive_names(site, lang)
     tag_cloud_html = ""
     for kind, label in (("tag", "tags"), ("category", "categories")):
         grouped, representatives = group_terms(site["entries"], label)
@@ -2568,7 +2596,7 @@ def render_terms(site, lang):
                 )
                 items = "".join(render_archive_item(e, lang, term_current, interactive=True) for e in entries)
                 body = f"""
-                <main class="wrap band term-page" data-archive>
+                <main class="wrap band term-page" data-archive data-search-names="{names}">
                   <div class="section-head">
                     <div><h1>{esc(display_label)}</h1><p>{esc(I18N[lang]["categories"])} · {esc(I18N[lang]["filter_by_tag"])}</p></div>
                     {archive_count_box(len(entries), lang)}
@@ -2606,7 +2634,8 @@ def render_terms(site, lang):
             newest = date_only(max(e["date"] for e in entries))
             desc = (f"浏览「{display_label}」{'分类' if kind == 'category' else '标签'}下的 {len(entries)} 篇内容，最近发布于 {newest}。"
                     if lang == "zh" else f"Explore {len(entries)} entries in the {display_label} {kind} on OmegaXYZ. Most recently published: {newest}.")
-            write(term_current, layout(term_current, lang, display_label, body, desc, term_path(kind, slug, "en" if lang == "zh" else "zh")))
+            suffix = ("分类" if kind == "category" else "标签") if lang == "zh" else kind.title()
+            write(term_current, layout(term_current, lang, f"{display_label} {suffix}", body, desc, term_path(kind, slug, "en" if lang == "zh" else "zh")))
         cloud_html = "".join(chips)
         if kind == "tag":
             tag_cloud_html = cloud_html
@@ -2679,8 +2708,7 @@ def render_search(site, lang):
             "published": date_only(entry["date"]),
             "title": entry[f"title_{lang}"],
             "excerpt": entry[f"excerpt_{lang}"],
-            "tags": " ".join(dict.fromkeys(term_label(t, language) for t in entry["tags"] + entry["categories"]
-                                           for language in (lang, other))),
+            "tags": search_terms(entry, lang),
             "url": "/" + entry_path(entry, lang).strip("/") + "/",
             **({"markdown": "/" + entry_path(entry, lang).strip("/") + "/index.md"} if syndication.editorial(entry) else {}),
         })
@@ -2770,6 +2798,33 @@ def copy_public():
     shutil.copytree(PUBLIC, OUT, dirs_exist_ok=True)
     write(OUT / ".nojekyll", "")
     write(OUT / "CNAME", "omegaxyz.com\n")
+
+
+def render_reader_indexes(site, state):
+    guide = ["# OmegaXYZ", "", "> 徐奕的技术与研究笔记。Technical and research notes by Yi Xu.",
+             "", "Each catalog lists posts by publication date. Use the Markdown URL for the article text.",
+             "Search indexes also list standalone pages and their Markdown links where available.", ""]
+    for lang, label, other in (("zh", "中文", "en"), ("en", "English", "zh")):
+        base = f"{SITE_URL}/{lang}/"
+        guide.extend([f"## {label}", "", f"- [Articles]({base}articles.json)",
+                      f"- [Posts, pages and topics]({base}search-index.json)",
+                      f"- [RSS]({base}rss.xml)", f"- [Atom]({base}atom.xml)", ""])
+        articles = []
+        for e in site["entries"]:
+            if e["type"] != "post":
+                continue
+            path = entry_path(e, lang)
+            url = SITE_URL + "/" + path
+            articles.append({
+                "title": e["title_" + lang], "summary": e["excerpt_" + lang],
+                "published": date_only(e["date"]), "updated": edition_day(state[path]),
+                "url": url, "markdown": url + "index.md",
+                "alternate": SITE_URL + "/" + entry_path(e, other),
+                "categories": [term_label(t, lang) for t in e["categories"]],
+                "tags": [term_label(t, lang) for t in e["tags"]],
+            })
+        write(OUT / lang / "articles.json", json.dumps(articles, ensure_ascii=False, separators=(",", ":")))
+    write(OUT / "llms.txt", "\n".join(guide))
 
 
 def render_site_index_files(site, state):
@@ -2958,6 +3013,7 @@ def main():
         if old.startswith(("category/", "tag/")):
             render_redirect(old, routes["zh"])
     render_redirect("archive/", "zh/archive/")
+    render_reader_indexes(site, state)
     render_site_index_files(site, state)
     render_404(site)
     if os.environ.get("WRITE_FEED_STATE") == "1":

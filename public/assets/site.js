@@ -200,7 +200,46 @@
       .catch(renderIpError);
   }
 
+  const productKey = value => value.normalize("NFKC").toLowerCase().replace(/[\s-]+/g, "");
+  // Learn word boundaries from the catalog and bilingual topic names, not a hand-written list.
+  const compounds = new Map();
+  const rememberName = value => {
+    if (!value || !/^[a-z0-9]+(?:[ -]+[a-z0-9]+)*$/i.test(value)) return;
+    const words = value.replace(/([a-z]{2})([A-Z])/g, "$1 $2")
+      .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[ -]+/);
+    if (words.length < 2) return;
+    // Match while typing too: "menub" should behave like "menu b".
+    for (let i = 1; i < words.length; i++) {
+      const head = words.slice(0, i);
+      for (let n = 1; n <= words[i].length; n++) {
+        const prefix = [...head, words[i].slice(0, n)];
+        const joined = prefix.join("");
+        if (!compounds.has(joined)) compounds.set(joined, prefix);
+      }
+    }
+  };
+
+  function searchQuery(q) {
+    const literal = value => value.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
+    // Treat single-letter language names such as C and R as words, not arbitrary substrings.
+    const term = value => /^[a-z]$/i.test(value) ? "\\b" + literal(value) + "\\b" : literal(value);
+    const tokens = q.toLowerCase().split(/\s+/)
+      .flatMap(w => compounds.get(productKey(w)) || [w]);
+    const words = [...new Set(tokens)];
+    const phrase = tokens.map((w, i) => {
+      const sep = i && /[a-z0-9]$/.test(tokens[i-1]) && /^[a-z0-9]/.test(w) ? "[\\s-]*" : "\\s+";
+      return (i ? sep : "") + (tokens.length === 1 ? term(w) : literal(w));
+    }).join("");
+    const matcher = new RegExp(phrase, "i");
+    const exact = new RegExp("^(?:" + phrase + ")$", "i");
+    const parts = words.map(w => new RegExp(term(w), "i"));
+    const pattern = new RegExp([phrase, ...words.sort((a,b) => b.length-a.length).map(term)].join("|"), "gi");
+    const matchesWords = fields => parts.length > 1 && parts.every(rx => fields.some(field => rx.test(field)));
+    return { matcher, exact, pattern, matchesWords };
+  }
+
   document.querySelectorAll("[data-archive]").forEach((archive) => {
+    JSON.parse(archive.dataset.searchNames || "[]").forEach(rememberName);
     const query = archive.querySelector("[data-archive-query]");
     const sort = archive.querySelector("[data-archive-sort]");
     const list = archive.querySelector(".archive-index");
@@ -208,7 +247,8 @@
     const empty = archive.querySelector("[data-archive-empty]");
     const chips = archive.querySelectorAll("[data-archive-term]");
     const items = Array.from(list.children, (node) => ({
-      node, search: node.dataset.search, date: node.dataset.date, title: node.dataset.title,
+      node, fields: [node.dataset.title, node.dataset.topics, node.dataset.search],
+      date: node.dataset.date, title: node.dataset.title,
       comments: Number(node.dataset.comments || 0),
       category: node.dataset.categories.split(/\s+/), tag: node.dataset.tags.split(/\s+/),
       pinned: node.dataset.pinned === "true", priority: Number(node.dataset.pinOrder || 0)
@@ -235,7 +275,8 @@
     const monthBars = archive.querySelectorAll("[data-month]");
     monthBars.forEach((bar) => { bar.disabled = false; });
     const filter = () => {
-      const text = query.value.trim().toLowerCase();
+      const text = query.value.trim();
+      const parsed = text && searchQuery(text);
       let visible = 0;
       const months = Array(12).fill(0);
       const annual = new Map();
@@ -249,7 +290,9 @@
         countedThrough=through;
       }
       items.forEach((item) => {
-        const matchesTerms = (!text || item.search.includes(text)) && (!term || item[kind].includes(term));
+        const matchesTerms = (!term || item[kind].includes(term)) && (!parsed ||
+          item.fields.some(field => parsed.matcher.test(field)) || parsed.matchesWords(item.fields)
+          || item.category.includes(text.toLowerCase()) || item.tag.includes(text.toLowerCase()));
         // Count before applying the month so the other bars remain useful as filters.
         if (matchesTerms && chartYear) {
           const year = item.date.slice(0, 4);
@@ -321,6 +364,25 @@
       if (next !== location.href) history[push ? "pushState" : "replaceState"](null, "", next);
       syncLanguageLink();
     };
+    const controls = archive.querySelector(".archive-filter-frame .archive-filters");
+    const expand = controls?.querySelector("[data-expand-filter]");
+    const selectPanel = (panel, expanded = false) => {
+      if (!controls) return;
+      controls.dataset.panel = panel;
+      controls.classList.toggle("expanded", expanded);
+      for (const button of controls.querySelectorAll("[data-filter-panel]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.filterPanel === panel));
+        button.classList.toggle("has-filter", button.dataset.filterPanel === kind);
+      }
+      expand.setAttribute("aria-expanded", String(expanded));
+      expand.setAttribute("aria-controls", panel === "tag" ? "filter-tags" : "filter-categories");
+      expand.textContent = root.lang === "en" ? (expanded ? "Less" : "More") : (expanded ? "收起" : "展开");
+    };
+    controls?.addEventListener("click", event => {
+      const tab = event.target.closest("[data-filter-panel]");
+      if (tab) selectPanel(tab.dataset.filterPanel);
+      if (event.target === expand) selectPanel(controls.dataset.panel, !controls.classList.contains("expanded"));
+    });
     const markChips = () => {
       chips.forEach((button) => {
         const active = button.dataset.archiveKind === kind && button.dataset.archiveTerm === term && (term !== "" || !activeMonth);
@@ -350,6 +412,7 @@
         activeMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && years.includes(month.slice(0, 4)) ? month : "";
         chartYear.value = activeMonth ? activeMonth.slice(0, 4) : years.includes(params.get("year")) ? params.get("year") : defaultYear;
       }
+      selectPanel(kind || "category");
       markChips();
       reorder();
       filter();
@@ -372,6 +435,10 @@
       kind = same ? "" : chip.dataset.archiveKind;
       term = same ? "" : chip.dataset.archiveTerm;
       if (!chip.dataset.archiveKind) activeMonth = "";
+      if (controls) {
+        selectPanel(kind || controls.dataset.panel);
+        if (term) chip.closest(".filter-group").scrollTop = 0;
+      }
       markChips();
       filter();
       save(true);
@@ -577,7 +644,6 @@
     const recent = document.querySelector("[data-search-recent]");
     const en = root.lang === "en";
     const filters = [...search.querySelectorAll("[data-search-kind]")];
-    const productKey = value => value.normalize("NFKC").toLowerCase().replace(/[\s-]+/g, "");
     const products = [...search.querySelectorAll("template[data-product-name]")].filter(t => t.lang === root.lang)
       .map(template => ({kind: "product", title: template.dataset.productName, key: productKey(template.dataset.productName), template}));
     const labels = en ? { post: "Post", page: "Page", category: "Category", tag: "Tag", product: "Product" }
@@ -597,23 +663,6 @@
     let index = [], ranked = [], matches = [], shown = 0, state = "idle", kind = "all";
     let pattern;
     const isTerm = (item) => item.kind === "category" || item.kind === "tag";
-    // Learn word boundaries from the catalog and bilingual topic names, not a hand-written list.
-    const compounds = new Map();
-    const rememberName = value => {
-      if (!value || !/^[a-z0-9]+(?:[ -]+[a-z0-9]+)*$/i.test(value)) return;
-      const words = value.replace(/([a-z]{2})([A-Z])/g, "$1 $2")
-        .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").toLowerCase().split(/[ -]+/);
-      if (words.length < 2) return;
-      // Match while typing too: "menub" should behave like "menu b".
-      for (let i = 1; i < words.length; i++) {
-        const head = words.slice(0, i);
-        for (let n = 1; n <= words[i].length; n++) {
-          const prefix = [...head, words[i].slice(0, n)];
-          const joined = prefix.join("");
-          if (!compounds.has(joined)) compounds.set(joined, prefix);
-        }
-      }
-    };
     const highlighted = (tag, value) => {
       const node = document.createElement(tag);
       let last = 0;
@@ -760,20 +809,9 @@
         }
         return;
       }
-      const literal = value => value.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
-      // Treat single-letter language names such as C and R as words, not arbitrary substrings.
-      const term = value => /^[a-z]$/i.test(value) ? "\\b" + literal(value) + "\\b" : literal(value);
-      const tokens = q.toLowerCase().split(/\s+/)
-        .flatMap(w => compounds.get(productKey(w)) || [w]);
-      const words = [...new Set(tokens)];
-      const phrase = tokens.map((w, i) => {
-        const sep = i && /[a-z0-9]$/.test(tokens[i-1]) && /^[a-z0-9]/.test(w) ? "[\\s-]*" : "\\s+";
-        return (i ? sep : "") + (tokens.length === 1 ? term(w) : literal(w));
-      }).join("");
-      const matcher = new RegExp(phrase, "i");
-      const exact = new RegExp("^(?:" + phrase + ")$", "i");
-      const parts = words.map(w => new RegExp(term(w), "i"));
-      pattern = new RegExp([phrase, ...words.sort((a,b) => b.length-a.length).map(term)].join("|"), "gi");
+      const parsed = searchQuery(q);
+      const { matcher, exact, matchesWords } = parsed;
+      pattern = parsed.pattern;
       const exactTerms = [], partialTerms = [], exactTitles = [], inTitle = [], inOther = [];
       const mixedTitle = [], mixedFields = [];
       index.forEach((item) => {
@@ -781,12 +819,12 @@
           const names = [item.title, item.alternate, item.slug];
           if (names.some(name => exact.test(name))) exactTerms.push(item);
           else if (names.some((name) => matcher.test(name))) partialTerms.push(item);
-          else if (parts.length > 1 && parts.every(rx => names.some(n => rx.test(n)))) mixedFields.push(item);
+          else if (matchesWords(names)) mixedFields.push(item);
         } else if (exact.test(item.title)) exactTitles.push(item);
         else if (matcher.test(item.title)) inTitle.push(item);
         else if (matcher.test(item.tags) || matcher.test(item.excerpt)) inOther.push(item);
-        else if (parts.length > 1 && parts.every(rx => rx.test(item.title))) mixedTitle.push(item);
-        else if (parts.length > 1 && parts.every(rx => [item.title,item.tags,item.excerpt].some(field => rx.test(field)))) mixedFields.push(item);
+        else if (matchesWords([item.title])) mixedTitle.push(item);
+        else if (matchesWords([item.title, item.tags, item.excerpt])) mixedFields.push(item);
       });
       partialTerms.sort((a, b) => (b.posts + b.pages) - (a.posts + a.pages));
       const name = productKey(q);
@@ -1016,8 +1054,6 @@
       throwOnError: false
     });
   };
-  renderMath();
-  window.addEventListener("load", renderMath, { once: true });
 
   // Floating back-to-top button (appears after scrolling down).
   const toTop = document.createElement("button");
@@ -1091,6 +1127,8 @@
       try { window.hljs.highlightElement(code); } catch (e) {}
     });
   };
-  highlightCode();
-  window.addEventListener("load", highlightCode, { once: true });
+  // Deferred reader libraries run before DOMContentLoaded, independently of ads and images.
+  const typeset = () => { renderMath(); highlightCode(); };
+  if (document.readyState === "complete") typeset();
+  else document.addEventListener("DOMContentLoaded", typeset, { once: true });
 })();

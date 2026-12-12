@@ -215,6 +215,26 @@ async function exercise(browser, lang) {
       const ios = p.locator('[data-archive-kind="tag"][data-archive-term="ios"]');
       const items = p.locator("[data-archive-item]:visible");
       const all = await items.count();
+      const resultsFor = async text => {
+        await query.fill(text);
+        return items.evaluateAll(els => els.map(el => el.dataset.title));
+      };
+      for (const [first, second] of [["menubar", "menu bar"], ["machinelearning", "machine learning"], ["iPad Safari", "Safari iPad"]]) {
+        const a = await resultsFor(first);
+        assert.deepEqual(a, await resultsFor(second));
+        if (path.endsWith("/archive/")) assert.ok(a.length > 0, first);
+      }
+      if (path.endsWith("/archive/")) assert.ok((await resultsFor(en ? "机器学习" : "machine learning")).length > 0);
+      await query.fill("");
+      const tabs = p.locator('[data-filter-panel="tag"]');
+      if (await tabs.isVisible()) {
+        await tabs.click();
+        assert.ok(await ios.isVisible());
+        const more = p.locator("[data-expand-filter]");
+        await more.click();
+        assert.equal(await more.getAttribute("aria-expanded"), "true");
+        assert.ok(await p.locator("#filter-tags").evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+      }
       await ios.click();
       const tagged = await items.count();
       assert.ok(tagged > 0 && tagged < all);

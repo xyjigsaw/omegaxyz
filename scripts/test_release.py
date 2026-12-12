@@ -11,6 +11,12 @@ import publish_state as state
 
 
 class Release(unittest.TestCase):
+    def test_old_article_edit_is_checked_independently_of_feed_order(self):
+        old = {"zh/new/": ["a"], "en/new/": ["b"], "en/old/": ["c"]}
+        changed = {**old, "en/old/": ["d"], "zh/backdated/": ["e"]}
+        self.assertEqual(live.changed_pages(old, changed), ["zh/backdated/", "en/old/"])
+        self.assertEqual(live.changed_pages(old, old), [])
+
     def test_retry_docs_only_and_newer_manuscript(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -79,3 +85,14 @@ class Release(unittest.TestCase):
             with self.subTest(key=key), patch.dict(fixture, {key:value}), self.assertRaises(RuntimeError):
                 live.verify(receipt, read, attempts=1, delay=0)
         live.verify(json.loads(json.dumps(receipt)), read, attempts=1, delay=0)
+        receipt["pages"] = ["zh/", "en/"]
+        receipt["files"]["assets/site.css"] = live.digest(b"new")
+        fixture["assets/site.css"] = b"new"
+        with self.assertRaises(RuntimeError):
+            live.verify(receipt, read, attempts=1, delay=0)
+        for path in receipt["pages"]:
+            fixture[path] += b'<meta name="site-revision" content="abc">'
+        live.verify(receipt, read, attempts=1, delay=0)
+        fixture["assets/site.css"] = b"stale"
+        with self.assertRaises(RuntimeError):
+            live.verify(receipt, read, attempts=1, delay=0)
