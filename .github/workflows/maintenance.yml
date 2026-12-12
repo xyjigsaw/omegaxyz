@@ -1,8 +1,6 @@
-name: Check comments and article images
+name: Check article images
 
 on:
-  schedule:
-    - cron: '23 19 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -14,9 +12,6 @@ jobs:
     timeout-minutes: 12
     permissions:
       contents: read
-      discussions: read
-    outputs:
-      changed: ${{ steps.comments.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,28 +20,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-build.txt
-      - id: comments
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          WRITE_FEED_STATE: '1'
-        run: |
-          python scripts/build_site.py
-          if ! git diff --quiet -- data/discussion-state.json; then
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
-          fi
-      - name: External images and daily CDN sample (advisory only)
+      - run: python scripts/build_site.py
+      - name: External images and CDN sample (advisory only)
         continue-on-error: true
         timeout-minutes: 7
         run: python scripts/check_remote_images.py
-
-  refresh:
-    needs: inspect
-    if: needs.inspect.outputs.changed == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Request the normal tested release, without writing source files
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run static.yml --ref master --repo "$GITHUB_REPOSITORY"
