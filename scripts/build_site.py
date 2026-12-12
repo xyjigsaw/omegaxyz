@@ -1709,7 +1709,7 @@ def render_home(site, lang, current=None):
     stat_pages = rel_url(current, path_to_file(f"{lang}/pages/"))
     stat_tags = rel_url(current, path_to_file(f"{lang}/categories/")) + "#tags"
     stat_comment = rel_url(current, path_to_file(f"{lang}/comment/"))
-    stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{"全站评论" if lang == "zh" else "Comments"}</span></a></li>'
+    stat_third = f'<li><a href="{stat_comment}"><strong>{stats["comments"]}</strong><span>{esc(t["comments"])}</span></a></li>'
     body = f"""
     <main class="wrap home-edition">
       <div class="omega-stage" data-scene="omega" data-peaks="{','.join(str(t['count']) for t in sorted(term_counts.values(), key=lambda t: -t['count']))}" aria-hidden="true"></div>
