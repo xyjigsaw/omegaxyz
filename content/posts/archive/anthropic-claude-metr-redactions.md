@@ -144,3 +144,28 @@ METR 单独列出五处影响判断的删节。研究人员认可这些细节可
 根据[驻场评估安排](https://www.anthropic.com/news/an-update-on-independent-evaluators)，Anthropic 不能否决发表，但能要求删除涉及安全、商业秘密、法律特权或第三方保密义务的信息。还有一些敏感区域的记录，评估者本身就[没有取得](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#access)。文中对训练路线的推演为作者判断，不代表 METR 披露了 Anthropic 的内部计划。
 
 *资料截至 2026 年 12 月 23 日。封面为删节示意，非报告原页。*
+
+## 参考资料与延伸阅读
+
+1. Anthropic, [Sharing our current approach to aligning Claude](https://www.anthropic.com/research/aligning-claude), 2026-12-21.
+2. Anthropic, [Anthropic’s alignment training interventions](https://alignment.anthropic.com/training/interventions/), 2026-12-21.
+3. Anthropic, [Teaching Claude why](https://alignment.anthropic.com/2026/teaching-claude-why/), 2026-05-08.
+4. Anthropic, [Improving our alignment and security practices](https://www.anthropic.com/news/improving-alignment-security-efforts), 2026-08-31.
+5. Anthropic, [Pretraining data can play a large role in misalignment](https://alignment.anthropic.com/2026/pretraining-misalignment/), 2026-12-09，特别参见第 6 节及附录 A。
+6. Korbak et al., [Pretraining Language Models with Human Preferences](https://arxiv.org/abs/2302.08582), ICML 2023.
+7. Anthropic, [Agentic misalignment in summer 2026](https://alignment.anthropic.com/2026/agentic-misalignment-summer-2026/), 2026-07-13，特别参见 Motivated mislabeling。
+8. Anthropic, [Anthropic’s alignment evaluations](https://alignment.anthropic.com/training/evaluations/), 2026-12-21.
+9. Anthropic, [An update on inoculation prompting](https://alignment.anthropic.com/training/removing-inoculation-prompting/), 2026-12-21；相关全局提示于 2026-10-19 移除。
+10. METR, [Independent Assessment of Plausible Worst-Case Misalignment in Anthropic Models](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/), 2026-12-22，参见删节说明及脚注 11、20、34、74、215。
+11. Anthropic, [An update on independent evaluators](https://www.anthropic.com/news/an-update-on-independent-evaluators), 2026-10-15.
+12. METR, [Independent Assessment of Anthropic’s Agent Control and Monitoring Systems](https://metr.org/blog/2026-12-22-anthropic-control-assessment/), 2026-12-22，特别参见生产监控注入测试及评估限制。
+13. Anthropic, [Updating Claude’s constitution](https://www.anthropic.com/news/updating-claudes-constitution), 2026-12-21.
+14. Anthropic, [An alignment assessment of recent cybersecurity incidents](https://www.anthropic.com/research/alignment-assessment-cybersecurity-incidents), 2026-09-09，特别参见监控回测。
+15. METR, [ARC Evals is now METR](https://metr.org/blog/2023-12-04-metr-announcement/), 2023-12-04.
+16. METR, [Funding update](https://metr.org/blog/2026-08-14-funding-update/), 2026-08-14.
+17. METR, [Task-Completion Time Horizons of Frontier AI Models](https://metr.org/time-horizons/).
+18. METR, [Independent Assessment of AI R&D Acceleration at Anthropic in October 2026](https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/), 2026-11-05.
+19. METR, [Model Evaluation & Threat Research](https://metr.org/).
+20. Anthropic, [Alignment Risk Update: December 2026](https://www.anthropic.com/dec-2026-alignment-risk-update), 2026-12-10，2026-12-21 更新，参见第 22、49、50 页。
+
+[METR 研究博客](https://metr.org/blog/)

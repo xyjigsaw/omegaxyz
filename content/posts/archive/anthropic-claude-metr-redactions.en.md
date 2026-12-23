@@ -132,3 +132,28 @@ Two costs will help determine how fast that process can run: **the compute neede
 Under the [embedded evaluation agreement](https://www.anthropic.com/news/an-update-on-independent-evaluators), Anthropic could not veto publication but could require cuts on grounds of security, commercial sensitivity, legal privilege or third-party confidentiality. Investigators [never obtained some sensitive records](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#access) in the first place. The possible research directions discussed here are my interpretation, not disclosures of internal plans by METR.
 
 *Reporting current as of December 23, 2026. The cover illustrates a redaction; it is not a facsimile of the report.*
+
+## References and Further Reading
+
+1. Anthropic, [Sharing our current approach to aligning Claude](https://www.anthropic.com/research/aligning-claude), 2026-12-21.
+2. Anthropic, [Anthropic’s alignment training interventions](https://alignment.anthropic.com/training/interventions/), 2026-12-21.
+3. Anthropic, [Teaching Claude why](https://alignment.anthropic.com/2026/teaching-claude-why/), 2026-05-08.
+4. Anthropic, [Improving our alignment and security practices](https://www.anthropic.com/news/improving-alignment-security-efforts), 2026-08-31.
+5. Anthropic, [Pretraining data can play a large role in misalignment](https://alignment.anthropic.com/2026/pretraining-misalignment/), 2026-12-09.
+6. Korbak et al., [Pretraining Language Models with Human Preferences](https://arxiv.org/abs/2302.08582), ICML 2023.
+7. Anthropic, [Agentic misalignment in summer 2026](https://alignment.anthropic.com/2026/agentic-misalignment-summer-2026/), 2026-07-13.
+8. Anthropic, [Anthropic’s alignment evaluations](https://alignment.anthropic.com/training/evaluations/), 2026-12-21.
+9. Anthropic, [An update on inoculation prompting](https://alignment.anthropic.com/training/removing-inoculation-prompting/), 2026-12-21.
+10. METR, [Independent Assessment of Plausible Worst-Case Misalignment in Anthropic Models](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/), 2026-12-22. See the redaction summary and notes 11, 20, 34, 74 and 215.
+11. Anthropic, [An update on independent evaluators](https://www.anthropic.com/news/an-update-on-independent-evaluators), 2026-10-15.
+12. METR, [Independent Assessment of Anthropic’s Agent Control and Monitoring Systems](https://metr.org/blog/2026-12-22-anthropic-control-assessment/), 2026-12-22.
+13. Anthropic, [Updating Claude’s constitution](https://www.anthropic.com/news/updating-claudes-constitution), 2026-12-21.
+14. Anthropic, [An alignment assessment of recent cybersecurity incidents](https://www.anthropic.com/research/alignment-assessment-cybersecurity-incidents), 2026-09-09.
+15. METR, [ARC Evals is now METR](https://metr.org/blog/2023-12-04-metr-announcement/), 2023-12-04.
+16. METR, [Funding update](https://metr.org/blog/2026-08-14-funding-update/), 2026-08-14.
+17. METR, [Task-Completion Time Horizons of Frontier AI Models](https://metr.org/time-horizons/).
+18. METR, [Independent Assessment of AI R&D Acceleration at Anthropic in October 2026](https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/), 2026-11-05.
+19. METR, [Model Evaluation & Threat Research](https://metr.org/).
+20. Anthropic, [Alignment Risk Update: December 2026](https://www.anthropic.com/dec-2026-alignment-risk-update), 2026-12-10, updated 2026-12-21, pp. 22, 49–50.
+
+[METR research blog](https://metr.org/blog/)
