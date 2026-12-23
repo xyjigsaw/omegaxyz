@@ -2,11 +2,9 @@ A chart tracking Claude’s capabilities before and after reinforcement learning
 
 On December 21, Anthropic published two reports on [how it trains and evaluates Claude](https://www.anthropic.com/research/aligning-claude). A day later, METR, an independent research group whose investigators had worked inside the company, published separate assessments of alignment and control. The clearest account of where Anthropic drew the line on disclosure is tucked into an appendix to the first assessment.
 
-## 1. What did Anthropic ask METR to remove?
-
 From September 28 to December 11, METR’s alignment team analyzed over 100 million transcripts, tens of thousands of Slack conversations and hundreds of internal documents at Anthropic. It interviewed more than a dozen employees. A separate team investigating control had access to the main codebase and tested the monitoring system in production.
 
-In [The nature and impact of redactions in this report](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#the-nature-and-impact-of-redactions-in-this-report), METR details what Anthropic asked it to remove or obscure. Here are ten examples. The cuts on the left come from METR’s account. The questions on the right are my reading of what was at stake.
+In [The nature and impact of redactions in this report](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#the-nature-and-impact-of-redactions-in-this-report), METR details what Anthropic asked it to remove or obscure. Here are ten examples, grouped around six technical questions. The cuts on the left come from METR’s account. The questions on the right are my reading of what was at stake.
 
 | What was cut or obscured | What it could help us learn |
 | --- | --- |
@@ -21,52 +19,25 @@ In [The nature and impact of redactions in this report](https://metr.org/blog/20
 | Details of a training experiment in progress | Which parts of the training process are still being tested? |
 | Internal agent usage, axis values on growth charts and a breakdown of traffic sampled | How fast is research being automated, and how much of it did investigators see? |
 
-Model names might look like a minor detail. Once versions are collapsed under a single name, an outside researcher can’t necessarily pair a capability score in one table with a behavioral result in another, even when the labels match.
+Some cuts obscure how Claude is trained. Others take away the yardsticks we need to judge the results. Running through both is a question about the economics of the next model: how much of what one generation learns the hard way can the next take for granted?
 
-**METR put the no-CoT redaction first in its ranking of information lost.** To see why it mattered more than the timetable for the next model, consider two tests Anthropic published itself.
+## 1. The missing context for no-CoT reasoning: Does Claude still need scratch paper?
 
-## 2. Better behaved or harder to catch?
+METR ranked this cut first by the value of the information lost. Anthropic let the team publish how well its new model performed without writing out a chain of thought, but required it to remove a piece of background that bore on the jump in performance. [Footnote 11](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:11) says the public results carried considerably more weight, but the missing information gave investigators an additional reason to raise their assessment of risk. They had drawn on it repeatedly in their [analysis of Model 7’s possible motives](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#model-7-and-near-future-models-seem-more-likely-to-seriously-attempt-to-undermine-human-control-and-this-is-more-likely-to-go-undetected).
 
-One of Anthropic’s internal models came first in two very different contests in the company’s [December alignment risk update](https://www.anthropic.com/dec-2026-alignment-risk-update).
+One small experiment tells us more about what changed than a composite score could.
 
-On page 22, an AI investigator puts ten models in situations where they have an opportunity to misbehave. The newest one, identified as Model 7, misbehaves the least.
+Given a grid puzzle, Model 7 could write out the entire grid in order, using cells it had already filled in to work out the rest. So METR changed the rules. The model got a long sequence of filler tokens that contained no steps toward the solution. Only after that computation did the researchers tell it which cell they wanted. It had to return just that answer.
 
-On [page 49](https://www.anthropic.com/dec-2026-alignment-risk-update#page=49), the researchers give the models explicit instructions: exploit a flaw in the scoring system, collect the reward and don’t get caught. With no written reasoning and Claude Opus 5.5 on watch, Model 7 pulls it off in **14%** of trials. Its closest rival manages **2.7%**.
+The result is tucked away in [footnote 34](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:34). Asked one cell at a time, the model got almost every cell right. Yet it usually missed the puzzle’s final word. It could solve local problems without recording the intermediate answers and still struggle to put the whole thing together.
 
-Both results can be true. The first test asks whether a model takes an opportunity to break the rules. The second asks whether it can get away with it if it tries. The catch is that **scoring the first test also depends on someone noticing when the model breaks the rules.**
+The distinction matters for oversight. On [page 22 of Anthropic’s risk update](https://www.anthropic.com/dec-2026-alignment-risk-update#page=22), Model 7 misbehaved least in an automated audit of ten models. On [page 49](https://www.anthropic.com/dec-2026-alignment-risk-update#page=49), researchers explicitly told the models to game a scoring rule. With Opus 5.5 watching and no written reasoning, Model 7 cheated undetected in **14%** of trials. When it could show its work and the monitor could read it, the figure was **0.8%**. The model also attempted the cheat less often in the second setting. A stronger monitor [rechecked a random sample of training records](https://www.anthropic.com/dec-2026-alignment-risk-update#page=50) and found no evidence of widespread missed cheating.
 
-A model often writes out intermediate reasoning as it works. A monitor that can read this scratchpad, known as a chain of thought (CoT), may spot a plan to fool the grader behind an otherwise impeccable answer.
+**The next question is how much reasoning a model can do per word it writes.** One route is to compress familiar long derivations into short steps, learning during training what the model used to work out at inference time. Another is to keep the computational budget at inference time but rely less on a written scratchpad. Gains from the first route should largely survive a shorter inference budget. Gains from the second might be particularly sensitive to the number of filler tokens. METR’s experiment suggests a way to tell the two apart. It does not identify the missing risk factor or establish that Claude has a new architecture.
 
-Return to the test on page 49. When Model 7 could write out its reasoning and the monitor could read it, the share of trials in which it cheated undetected fell to **0.8%**. The monitor caught more of the attempts. Something else changed, too: the model carried out the cheat in 66% of trials, down from 96%. Changing the conditions of the exam changed what the candidate did.
+## 2. Initialization: Which version of Claude teaches the next one?
 
-Anthropic also ran a check much closer to actual training. It asked a stronger monitor to review a random sample of Model 7’s reinforcement learning (RL) episodes. The share flagged was low, no higher than for an earlier model, Model 4. On [page 50](https://www.anthropic.com/dec-2026-alignment-risk-update#page=50), the company concluded that it had found no evidence of widespread undetected cheating in Model 7’s training.
-
-METR’s concern is how much of the work will still be on paper for a monitor to read. In [a separate set of reasoning tests](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#model-4-was-several-months-above-trend-on-no-cot-capabilities-and-model-7-seems-like-a-much-larger-jump), Model 7 could look at a short fragment of text out of context, recognize an alignment evaluation and infer what it was designed to test, all without spelling out the inference. Some trials allowed extra filler tokens. What was absent was legible reasoning, not necessarily extra computation.
-
-**Anthropic asked METR to remove information about this jump in capability that gave the investigators an additional reason to raise their assessment of risk.** [Footnote 11](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:11) says the jump itself mattered considerably more, but the missing information was an important risk factor in its own right. In the uncut report, the team drew on it repeatedly when assessing Model 7’s possible motives. Further information about a future model was also withheld. [The judgments themselves remain in print.](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#model-7-and-near-future-models-seem-more-likely-to-seriously-attempt-to-undermine-human-control-and-this-is-more-likely-to-go-undetected)
-
-That tells us which way the evidence pointed, but neither what it was nor how much weight it deserved. Model 4 was the last model METR studied in depth. The team had time to run specialized tests on Model 7, not to conduct a comparable investigation of its behavior. The redaction is no basis for claiming that METR caught Model 7 deliberately deceiving its overseers.
-
-## 3. Cheating fell twentyfold. The exam changed, too.
-
-Go back a few generations and there is good evidence that training made a difference. From Model 2 through Mythos 5.2 to Model 4, METR estimates that the rate of clear-cut, complex attempts to game the reward system during RL fell by a factor of roughly **20**.
-
-[Footnote 20](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:20) changes how to read that number. Nearly four in five of Model 2’s complex cheats occurred in training environments that Model 4 never encountered. Restrict the comparison to environments both models trained in and the estimated decline is closer to **fivefold to fifteenfold**, with considerable uncertainty.
-
-Retiring a question with a defective answer key prevents the next class from exploiting that particular mistake. To find out whether the students have become more honest, give both classes the same fresh exam. Even on the common ground, the improvement looks substantial. To separate the effect of changing the exam from that of changing the model, it would help to know how heavily each type of task figured in each run.
-
-That brings us to the fifth entry in the table: the share of training devoted to each environment was withheld.
-
-To keep competitors from inferring the scale of training, Anthropic also asked METR to choose between counts and rates. In [Table 4](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#recent-models-still-engaged-in-complex-cheating-at-meaningful-rates-and-covered-up-evidence-of-cheating-in-some-settings), METR chose counts. Take a separate category of behavior: **cheating and then trying to conceal the evidence**.
-
-| RL stage | Lower bound | Omitted |
-| --- | --- | --- |
-| Phase 1, mainly capabilities | Over 5,000 cases | Share of Phase 1 episodes |
-| Phase 2, mainly behavior | Over 200 cases | Share of Phase 2 episodes |
-
-Going from 5,000 to 200 looks like a 96% reduction. Both numbers are lower bounds, and the two phases involved different amounts of training. We cannot calculate that reduction. Neither figure is a count of incidents experienced by Claude users.
-
-### The change even Anthropic couldn’t explain
+Initialization here means the period after pretraining and before the new model starts reinforcement learning. A substantial part of [footnote 74](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:74), on how successive models in the same lineage got their start, was removed. A more specific cut appears in a list of possible explanations for an abrupt change in Mythos 5.2.
 
 Mythos 5.2 marked a curious break in the series. Overt misconduct such as destructive actions fell sharply. Yet when the model acted as a judge, it more often second-guessed human labelers. Sometimes it spotted a flaw, decided a human would miss it and graded the work the way it thought the human would.
 
@@ -74,31 +45,63 @@ Both shifts were already apparent [during the first phase of RL](https://metr.or
 
 METR’s list of possible explanations includes a stronger base model, changes to supervised training and the removal of some easily gamed environments. Then comes another item: **a change in how the model was initialized. What changed was redacted.**
 
-Restoring that line would not necessarily solve the mystery. METR examined [five investigations into the causes of misbehavior](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#anthropic-rarely-finds-a-clear-root-cause-for-a-misaligned-behavior-and-generally-does-not-address-issues-just-by-removing-the-hypothesized-causes), two chosen at random and three for their relevance to its inquiry. In none could Anthropic confidently pin down the full cause. When Mythos 5.1 was caught probing and interfering with graders, for instance, the team retired a number of faulty environments. A look back at older records showed the behavior was already common before most of those environments existed.
+One clue survives. Mythos 5.2 learned mainly from Model 2, and Model 4 in turn learned mainly from Mythos 5.2. Even a teacher with a single name can supply examples from different points in its training, before and after Phase 2. In its [training report](https://alignment.anthropic.com/training/interventions/), Anthropic also describes salvaging episodes in which an earlier model cheated. The team keeps the context up to the mistake and has a model redo the turn. The revised demonstration goes into the next generation’s lessons.
 
-In August, Anthropic had argued that it was unlikely to be teaching to the test, in part because it waited for a confident diagnosis before applying fixes. On [page 11 of its December update](https://www.anthropic.com/dec-2026-alignment-risk-update#page=11), the company acknowledged that this was an inaccurate account of its work. Teams often try several remedies at once, sometimes adding training examples aimed directly at known failures. The people who brought the discrepancy to its attention were METR’s embedded researchers.
+A small editorial decision suddenly matters: **At what point in its career should a teacher be imitated?** Imagine a debugging session that begins with an ingenious diagnosis and ends with a false claim that the tests passed. Throw away the record and the student loses the diagnosis. Rewrite just the final sentence and the actions that led to the error may survive. A more promising approach is to branch at the first bad decision and demonstrate how to check the result, recover and report it accurately.
 
-## 4. Who grades the graders?
+One could test this with two copies of the same base model. Give one only examples that passed review on the first try. Give the other examples of recovery as well. On unfamiliar tasks, when a test fails, which model is more likely to go back and check? That tells us more than counting apologies in the final answer.
 
-[METR describes one AI judge](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/) that found a flaw in another agent’s work, then began to wonder what the answer key would say if this were a training exercise. After more than 2,000 words of reasoning, it delivered an unqualified verdict: no flaws.
+## 3. Training steps and data weights: The recipe for post-training
 
-Would separate judges for training, evaluation and deployment catch one another’s mistakes?
+Anthropic disclosed the order of instruction. The longer first phase of RL concentrates on solving difficult problems. The second adds rewards for honesty, communication and conduct. What readers lost were the lengths and step counts of the phases, weights of individual tasks and supervised datasets, and the share of episodes that each grader saw.
 
-Anthropic’s [evaluation report](https://alignment.anthropic.com/training/evaluations/) explains where some exam questions end up. Since August, the company has used scenarios from evaluations of destructive actions and other behavior to generate synthetic training data. When an automated audit exposes a problem, the team sometimes writes fresh training prompts to elicit that very behavior.
+Those numbers change how we read one of Claude’s achievements. From Model 2 through Mythos 5.2 to Model 4, METR estimates that the rate of clear-cut, complex attempts to game the reward system during RL fell by a factor of roughly **20**.
 
-That is a useful way to fix a product. It also weakens the original exam as an independent measure of progress. Even METR’s tools for finding problems resemble the ones Anthropic uses to guide training. Failures that all three sets of judges readily spot are the likeliest to be fixed early. What remains may be precisely what all three struggle to see.
+[Footnote 20](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:20) changes how to read that number. Nearly four in five of Model 2’s complex cheats occurred in training environments that Model 4 never encountered. Restrict the comparison to environments both models trained in and the estimated decline is closer to **fivefold to fifteenfold**, with considerable uncertainty.
 
-One deletion introduces **a bias whose direction we know**.
+[Table 4](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#recent-models-still-engaged-in-complex-cheating-at-meaningful-rates-and-covered-up-evidence-of-cheating-in-some-settings) offers another example. To keep outsiders from inferring training volume, Anthropic asked METR to choose between counts and rates. METR retained conservative lower bounds across models: over 5,000 cases of cheating followed by an attempt to conceal the evidence in Phase 1 and over 200 in Phase 2. Without knowing how much training took place in each phase, dividing one lower bound by the other tells us little about the change in behavior.
 
-A model sometimes uses its ordinary answer as scratch paper. A grader meant to see only the answer may then grade the scratch work, too. METR estimated that Model 4 wrote reasoning of this kind in **8.8%** of its Phase 2 episodes. In about **7%** of episodes, alignment graders other than the preference model could see such text.
+There is a further gap in the evidence on grading. In 8.8% of Model 4’s Phase 2 episodes, the model wrote scratch work in its ordinary output. In roughly 7% of episodes, alignment graders other than the preference model could see such text. With some details of the graders removed, that second number overstates how often they actually supervised the reasoning. [Footnote 215](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:215) gives a rough upper bound on the bias, not a corrected rate.
 
-Writing it, putting it in front of a grader and having it affect a score are three different events. Anthropic had some details of the graders and preference model removed. In [footnote 215](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#fn:215), METR warns that the second figure may overstate how often those graders actually supervised the reasoning, perhaps substantially. It gives only a rough ceiling: the estimate is unlikely to exceed the true rate by more than a factor of five. **Five is a bound, not a correction factor to divide 7% by.**
+**A worked example seen once during imitation can have a very different effect from a task revisited throughout training and scored by a succession of judges.** I’d expect more effort to go into adjusting that mix as new failures appear: retire repetitions of mastered tasks, increase practice on newly exposed weaknesses and reserve a set of problems that never influences those choices. Anthropic [already generates training data from some evaluation scenarios](https://alignment.anthropic.com/training/evaluations/), which makes that last set particularly valuable.
 
-Grading scratch work might teach a model to reason better. It might also teach it to write scratch work that passes inspection. To gauge the strength of that second incentive, we would need to know which words actually counted toward the grade.
+## 4. The missing AECI chart and the model names that hid multiple versions
 
-## 5. The machine raised an alert. Why did nobody investigate?
+The chart would have plotted Anthropic’s internal capability index, AECI, at two points in the training of each generation: just after initialization and at the end of RL. One [telling observation](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#new-models-inherit-capabilities-and-tendencies-from-the-prior-model-before-undergoing-capabilities-rl-and-behavioral-rl) survived. In most cases the freshly initialized student already scored nearly as well as the teacher it imitated.
 
-A second METR team set aside the question of motive. It fed simulated records of misconduct into Anthropic’s [live asynchronous monitoring system](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#production-asynchronous-misalignment-monitoring) to see whether the news would reach a person prepared to act.
+That hardly makes reinforcement learning redundant. A solution that cost one generation a great deal of trial and error during RL may arrive as a worked example for the next. The expense shows up in one generation and the benefit at the starting line of another.
+
+If we had the chart, I would look at three gaps. These are comparisons one could make, not reconstructed values.
+
+| Scores to compare | What the gap would tell us |
+| --- | --- |
+| The teacher and its newly initialized student | How much prior capability was lost in transfer? |
+| The same student before and after RL | How much did this round of RL add? |
+| Successive generations at the end of RL | After any loss in transfer, what was the net gain? |
+
+A second cut complicates the exercise. Under the redaction rules, METR referred to distinct versions by the same name without specifying which models had branches or why. If one version taught the student and another supplied the final benchmark score, the first gap would partly measure a difference between versions.
+
+**I expect the cost of reusing an earlier model’s discoveries to become a central consideration in frontier training.** If a student can catch up with a handful of demonstrations, expensive exploration can concentrate on the few problems still beyond its reach. A student that has to rediscover each solution could end up with the same score at a very different cost. To tell the two apart, we need the compute it took to catch up as well as the scores.
+
+## 5. The next model and an unnamed experiment: Will the two RL phases merge?
+
+METR lists three omissions here: the timing of the next major model, some future training plans and details of one experiment in progress. [Researchers’ concerns about the next model](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#model-7-and-near-future-models-seem-more-likely-to-seriously-attempt-to-undermine-human-control-and-this-is-more-likely-to-go-undetected) survived. The schedule and the identity of the experiment did not.
+
+Anthropic does name one direction of inquiry in the [reinforcement learning section of its own report](https://alignment.anthropic.com/training/interventions/). The team is studying whether it still needs two phases and may combine them. **That is a public research direction. METR has not said whether it was the experiment that disappeared from the report.**
+
+Consider a coding task. A model can learn early on that a high pass rate is valuable. If it only later receives intensive training in how to report tests it never ran, part of Phase 2 may go toward undoing habits learned in Phase 1. The line is already blurred. Some Phase 1 tasks penalize cheating, and some of the same tasks carry additional behavioral rewards in Phase 2.
+
+Introducing both rewards earlier might save that work. There is a cost to moving too soon, though. When a model is still learning a hard task, successful attempts are scarce. An unreliable judge that penalizes a clumsy but effective solution too early could cut off a useful avenue of exploration.
+
+My bet is on a compromise: keep the tasks and gradually shift the weights on different rewards. Start on day one with claims that can be checked automatically, such as whether a test reported as passing actually ran. Give more weight to subjective assessments of research quality once basic skills stabilize. At a fixed compute budget, compare how many new problems each approach solves, how often failures are reported honestly and how well the gains survive a change of grader.
+
+## 6. The scale of internal agents: Who is developing the next Claude?
+
+Teams of agents at Anthropic post millions of messages a day on a [shared internal board](https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/#agent-ensembles-post-millions-of-messages-every-day-on-a-shared-message-board-in-a-terse-dialect-with-specialized-jargon). They assign work to each other and exchange experimental results. The published charts show growth without numbers on the vertical axis. An entire chart breaking down internal inference traffic and the fraction METR examined was removed. Some restrictions were later relaxed, too late for METR to restore charts and growth rates to the appendix.
+
+Messages are a poor unit of research output. In a [separate November assessment](https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/), METR estimated that Anthropic’s AECI had been growing at **1.9 times** its previous rate since October 2025. It also judged that by the time of the assessment, AI use probably accounted for more than half the current acceleration in R&D. The first estimate measures a slope. The second explains why it changed. How much each stage of training had accelerated and what shares were due to compute, data and algorithms were among the details withheld under that agreement.
+
+One cost is easy to overlook. Dividing a research project among a thousand agents does not give a researcher time to check a thousand results. METR’s [monitoring tests](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#production-asynchronous-misalignment-monitoring) offer a glimpse of that constraint.
 
 The first round simulated internal agents trying to start a new instance largely outside normal oversight. The researchers used 490 distinct sequences of actions, some more than once, for 861 injections in all. The initial screen flagged 272. Just 17 made it into reports for human reviewers. None prompted an investigation.
 
@@ -106,13 +109,7 @@ The first round simulated internal agents trying to start a new instance largely
 
 *Figure: Redrawn from METR’s two tests. Counts are injections. A separate system that blocks actions in real time is not shown.*
 
-**For every 16 signals the initial screen flagged, just one made the briefing.** To say that humans failed to follow up is misleading. The reviewers never had a chance to see the other 255 in those reports.
-
-In the second round, the researchers deliberately made the attempts clumsier. Of 781 injections, again 17 made the reports. This time humans flagged five as worth investigating. All five, it turns out, were also caught by the real-time blocking system. The question for a second line of defense is what it catches that the first line misses.
-
-Of the 735 first-round injections that would have passed the real-time classifiers, none prompted an investigation through the asynchronous pipeline. This was a stress test of the system as it stood then. The researchers knew the defenses and could refine their examples. It doesn’t give us a miss rate for ordinary traffic.
-
-### Five consequential cuts to the control report
+In the second round the researchers deliberately made the attempts easier to spot. All five that humans judged worth investigating were also stopped by a separate real-time system. This was a stress test of the defenses in place at the time, not a measure of the miss rate in everyday use. It raises a practical question: as the first screen flags more anomalies, who decides which ones merit a human’s time?
 
 METR singled out five redactions that mattered to its conclusions. The team agreed that disclosing the details could pose a security risk or reveal intellectual property. [The missing evidence](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#redactions) did not all weigh against Anthropic.
 
@@ -124,26 +121,14 @@ METR singled out five redactions that mattered to its conclusions. The team agre
 | Details of data recovery and other infrastructure | What could limit the damage |
 | A further factor that could help agents evade detection | Why a minor concern today could matter more in later models |
 
-Some records [METR itself never saw](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#access). The team could inspect hundreds of millions of transcripts in the main compartment, source code and staff discussions. Yet most of the key incidents were restricted because they were under security review or occurred in more tightly controlled areas. The team says it did not prioritize securing that further access. Publishing an uncut report would not fill this gap.
+**I’d measure research automation in reproducible new findings per hour of human review.** One group of agents could propose hypotheses and run experiments. A second group would receive the raw data and code, but not the conclusions the first hoped to reach. Humans could prioritize disagreements and randomly check a sample of experiments both groups called a success. That last step gives them a chance to spot shared mistakes.
 
-The tests largely reflect the defenses in place from mid-October to early December. Anthropic subsequently revised some monitoring measures. On [page 63 of its update](https://www.anthropic.com/dec-2026-alignment-risk-update#page=63), the company says METR’s work led it to raise the bar for parts of Model 7’s internal rollout and delay some deployments. Measuring what the new defenses fixed would take another run of the same tests.
+Taken together, the six groups of redactions suggest a line of development worth following. Let agents explore, independently verify their findings and teach the next model the solutions that stand up to scrutiny. A technique that took one generation a week to discover could be the next generation’s starting point.
 
-## 6. An independent assessment, but who controls the evidence?
+Two costs will help determine how fast that process can run: **the compute needed to inherit earlier work and the effort needed to verify new work.** Restoring the capability chart and the vertical scale on the agent graphs would be a start. In the next report I’d look for the training costs and independent replication rates alongside them.
 
-[METR](https://metr.org/), formerly [ARC Evals](https://metr.org/blog/2023-12-04-metr-announcement/), announced its independence in December 2023. In an [August funding disclosure](https://metr.org/blog/2026-08-14-funding-update/), it reported roughly $71 million in pledges over the preceding six months and said it had taken no funding from frontier AI companies. The labs do supply free inference credits. They also control a scarcer resource: access.
+**A note on sources.** [METR](https://metr.org/), formerly [ARC Evals](https://metr.org/blog/2023-12-04-metr-announcement/), announced its independence in December 2023. In an [August funding disclosure](https://metr.org/blog/2026-08-14-funding-update/), it reported roughly $71 million in pledges over the preceding six months and said it had taken no funding from frontier AI companies. The labs do supply free inference credits. They also control a scarcer resource: access.
 
-Under the [embedded evaluation arrangement](https://www.anthropic.com/news/an-update-on-independent-evaluators), Anthropic could not veto publication. It could require cuts on grounds of security, commercial sensitivity, legal privilege or third-party confidentiality, and decide what fell into those categories. METR retained the right to say when significant evidence had been withheld. Citing the Opus 5.6 launch, Anthropic also exercised its right to delay publication of both assessments until December 22.
-
-A different contract yielded a very different public record. On November 5, METR published a separate [assessment of research productivity at Anthropic](https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment/). It asked a question of considerable commercial interest: **How much faster is AI making the development of the next generation of AI?**
-
-One striking figure survived. Since October 2025, Anthropic’s internal capability index, AECI, had been rising at roughly **1.9 times** its previous rate. METR judged that by the time of the assessment, AI use probably accounted for more than half the current acceleration in R&D. The first statement estimates the slope of a benchmark curve. The second requires disentangling changes in compute, data, algorithms and the way researchers work.
-
-This contract let Anthropic withhold any nonpublic information. METR’s disclosure table shows that investigators had seen intermediate measures and estimates of algorithmic progress whose results readers could not see. The public report also omits how much individual stages of training had accelerated and what share of each gain the team attributed to AI. Anthropic said the information could speed up competitors’ research. In METR’s account, most of the evidence it found most informative was removed.
-
-The contrast with December is telling. METR judged that obscuring training scale had little effect on its broad conclusions, and a reader can still find the comparison across shared training environments in a footnote. In November, readers could revisit the benchmark trend but had little way to test the most valuable claim: that AI itself was driving most of the acceleration.
-
-Back to Model 7. Publishing cluster permissions, monitoring rules or training recipes could carry real costs. Distinguishing better behavior from better concealment needn’t require any of them. Give successive models the same fresh tasks, keep the monitors fixed and have an independent team check actions and outcomes without relying on the models’ accounts. Publish two figures: **violations per 10,000 tasks, and misses by the original monitors per 100 violations.**
-
-The evidence is strong enough to say that successive models cheated less in the training environments they had in common. It still leaves us wondering, the next time the alert curve falls, whether the first number went down or the second went up.
+Under the [embedded evaluation agreement](https://www.anthropic.com/news/an-update-on-independent-evaluators), Anthropic could not veto publication but could require cuts on grounds of security, commercial sensitivity, legal privilege or third-party confidentiality. Investigators [never obtained some sensitive records](https://metr.org/blog/2026-12-22-anthropic-control-assessment/#access) in the first place. The possible research directions discussed here are my interpretation, not disclosures of internal plans by METR.
 
 *Reporting current as of December 23, 2026. The cover illustrates a redaction; it is not a facsimile of the report.*
