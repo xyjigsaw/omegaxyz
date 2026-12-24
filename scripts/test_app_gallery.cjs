@@ -104,6 +104,7 @@ async function check(browser, lang, width, js) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.locator('a.page-card[href*="/apps/"]').click();
     const posters = page.locator(".exhibit-poster"), works = page.locator(".exhibit-work");
+    const icons = await posters.locator("img").evaluateAll(images => images.map(img => img.src));
     assert.equal(await works.count(), catalog.length);
     assert.equal(await posters.count(), catalog.length);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -127,6 +128,7 @@ async function check(browser, lang, width, js) {
       const shots = catalog[i].screens;
       const options = controls.getByRole("link");
       const cdn = "https://cdn.omegaxyz.com/";
+      if (catalog[i].icon) assert.equal(icons[i], cdn + catalog[i].icon);
       assert.equal(await options.count(), shots.length);
       assert.equal(await work.locator(".exhibit-screen img").getAttribute("src"), cdn + shots[0].src);
       for (const j of [...shots.keys(), 0]) {
@@ -153,6 +155,12 @@ async function check(browser, lang, width, js) {
       await page.waitForURL(u => !u.pathname.startsWith("/" + lang + "/") && u.hash === last);
     }
     await page.goto(new URL(lang + "/", base).href);
+    const shortcuts = await page.locator(".home-search template[data-product-name]").evaluateAll(templates =>
+      Object.fromEntries(templates.map(t => [t.dataset.productName, t.content.querySelector("img").src])));
+    for (const [i, app] of catalog.entries()) {
+      assert.equal(await page.locator(`.works-list [data-work="${app.key}"] img`).getAttribute("src"), icons[i]);
+      assert.equal(shortcuts[app.name], icons[i]);
+    }
     const links = page.locator(".page-strip .page-link");
     for (const link of await links.all()) {
       assert.equal(await link.locator(".directory-art svg").evaluate(el => el.outerHTML),

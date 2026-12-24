@@ -53,12 +53,16 @@ def app_store_url(app, lang):
     return f"https://apps.apple.com/{'cn' if lang == 'zh' else 'us'}/app/{app['store']}"
 
 
+def app_icon_url(app):
+    return CDN + app.get("icon", f"2026/12/app-gallery/{app['key']}-icon.webp")
+
+
 def products(lang, include_apps):
     if include_apps:
         for app in json.loads(CATALOG.read_text(encoding="utf-8")):
             key = app["key"]
             yield dict(key=key, name=app["name"], home=f"/{lang}/apps/#{key}", direct=app_store_url(app, lang),
-                       icon=CDN + f"2026/12/app-gallery/{key}-icon.webp", platform="iOS",
+                       icon=app_icon_url(app), platform="iOS",
                        caption=app[lang][0], story=app["story"])
     for key, name, url, icon, story, zh, en in RESEARCH_PRODUCTS:
         yield dict(key=key, name=name, home=url, direct=url, icon=icon,
@@ -137,7 +141,7 @@ def gallery_body(lang, title):
     for i, app in enumerate(apps, 1):
         key, name = app["key"], escape(app["name"])
         category, headline, description = map(escape, app[lang])
-        icon = CDN + f"2026/12/app-gallery/{key}-icon.webp"
+        icon = escape(app_icon_url(app))
         links = []
         numbers = {}
         if not app.get("screens"):

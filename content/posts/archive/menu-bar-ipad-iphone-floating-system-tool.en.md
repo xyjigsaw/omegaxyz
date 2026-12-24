@@ -1,8 +1,8 @@
 Menu Bar is a lightweight floating system utility designed for iPad and iPhone. Built on Picture in Picture, it keeps network speed, CPU usage, memory usage, clipboard information, and other status signals visible in a compact floating window, bringing a desktop-like menu bar experience to mobile devices.
 
-![Menu Bar floating status panel on iPad Pro](https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-ipad-pro-floating-dashboard.png)
+![Menu Bar 2.0 dashboard preview and theme settings on iPad](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-dashboard.webp)
 
-*Menu Bar presents system status in a compact floating panel on iPad.*
+*Menu Bar 2.0 shows how much of the day has passed, CPU usage, a world clock and today’s data usage in a single row.*
 
 For developers, power users, and anyone who wants a clearer view of device activity, Menu Bar offers a more direct and less intrusive way to monitor what is happening. You do not need to switch apps repeatedly or dig through system settings. Network activity, performance indicators, clipboard history, and selected widgets can stay near the edge of the screen, ready for a quick glance.
 
@@ -17,7 +17,7 @@ For developers, power users, and anyone who wants a clearer view of device activ
 - Minimal design with a low-distraction interface
 - Local-first operation with privacy in mind
 
-![Menu Bar running on iPad Air](https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-ipad-air-components.png)
+![The module library on iPad, with controls to choose, reorder and style each readout](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-modules.webp)
 
 ## A Persistent Status Bar for Mobile Workflows
 
@@ -31,7 +31,7 @@ Menu Bar does not try to copy a full desktop utility onto a mobile screen. Inste
 
 With saved templates and quick switching, you can prepare different layouts for different contexts. For example, you can focus on upload and download speed while debugging a connection, keep clipboard history visible while collecting references, or use a minimal status layout for everyday work.
 
-![Menu Bar floating display on iPhone](https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-iphone-floating-view.png)
+![The dashboard stays visible in Picture in Picture on the iPhone Home Screen](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/iphone-floating.webp)
 
 ## Privacy and Permissions
 

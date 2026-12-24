@@ -8,14 +8,14 @@ categories: [APP开发|app|App Development, 技术域|tech|Technology]
 tags: [iOS|ios|iOS, iPad|ipad|iPad, Picture in Picture|picture-in-picture|Picture in Picture, 剪切板|clipboard|Clipboard]
 excerpt: Menu Bar 是一款专为 iPad 与 iPhone 设计的轻量级悬浮系统工具，通过画中画常驻显示网络速度、CPU、内存、剪切板等信息。
 excerpt_en: Menu Bar is a lightweight floating system utility for iPad and iPhone that keeps network speed, CPU, memory, clipboard, and other status information visible through Picture in Picture.
-thumbnail: https://cdn.omegaxyz.com/2026/12/product-covers-v1/menu-bar-640.webp
+thumbnail: https://cdn.omegaxyz.com/2026/12/menu-bar-v2/menu-bar-cover.webp
 ---
 
 Menu Bar 是一款专为 iPad 与 iPhone 设计的轻量级悬浮系统工具。它借助 Picture in Picture（画中画）技术，把网络速度、CPU、内存、剪切板等信息以小型悬浮窗口的形式常驻显示，让移动设备也拥有类似桌面系统 Menu Bar 的实时状态体验。
 
-![Menu Bar 在 iPad Pro 上的悬浮状态面板](https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-ipad-pro-floating-dashboard.png)
+![Menu Bar 2.0 在 iPad 上的仪表条预览与主题设置](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-dashboard.webp)
 
-*Menu Bar 可以在 iPad 上以紧凑悬浮窗口展示系统状态。*
+*Menu Bar 2.0 的单行仪表条同时显示时间进度、CPU 占用、世界时钟和今日流量。*
 
 对于开发者、极客用户，或者只是希望随时了解设备状态的普通用户来说，Menu Bar 提供了一种更直接、更低干扰的观察方式。你不需要频繁切换 App，也不需要进入设置页面查看状态信息；网络、性能、剪切板和常用组件可以停留在屏幕边缘，在需要时快速扫一眼。
 
@@ -30,7 +30,7 @@ Menu Bar 是一款专为 iPad 与 iPhone 设计的轻量级悬浮系统工具。
 - 极简设计与低干扰界面
 - 本地运行，注重隐私
 
-![Menu Bar 的 iPad Air 显示效果](https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-ipad-air-components.png)
+![iPad 模块库：选择要显示的组件，调整排列顺序和显示样式](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-modules.webp)
 
 ## 像桌面菜单栏一样常驻
 
@@ -44,7 +44,7 @@ Menu Bar 不试图把桌面工具完整搬到移动端，而是保留其中最�
 
 通过模板保存与快速切换，你可以为不同场景准备不同的显示组合。例如，调试网络时关注上传 / 下载速度；整理资料时保留剪切板历史；日常使用时只显示极简状态信息。
 
-![Menu Bar 在 iPhone 上的悬浮显示](https://cdn.omegaxyz.com/2026/05/menu-bar/menu-bar-iphone-floating-view.png)
+![返回 iPhone 主屏幕后，画中画仪表条仍悬浮在屏幕上](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/iphone-floating.webp)
 
 ## 隐私与权限
 

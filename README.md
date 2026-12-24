@@ -124,7 +124,9 @@ content/my-post.en.html
 - 归档、分类和全站搜索共享分词规则，从产品目录和双语分类、标签自动学习词间空格。手机归档可切换分类和标签，展开查看更多。文章的公式排版和代码高亮依赖按正文自动选择，不用在稿件里声明。
 - 本站隐私政策在 `content/privacy.zh.html` 和 `content/privacy.en.html`，服务有变动时请同步更新两版正文和 `content/extra_entries.json` 中的修改日期。各款应用另有独立政策。
 
-「全部页面」中的 iOS 应用展墙位于 `/zh/apps/` 和 `/en/apps/`。两种语言共用 `content/app-gallery.json`。新增截图时，在对应 App 的 `screens` 数组追加一项，包含 `device`（iPad 或 iPhone）、`src`（相对 CDN 根目录的预览图路径）及 `zh`、`en`（图片说明）。可用 `original` 指向更高分辨率的原图。第一张是默认展示图，优先使用 iPad 横屏；其余图片在切换时才加载，序号自动生成。不要把图片提交到仓库。图标仍位于 CDN 的 `2026/12/app-gallery/<key>-icon.webp`。未来新增展品时，也应有对应的双语 `<key>-privacy/` 页面，并更新展墙在 `content/extra_entries.json` 的摘要。
+「全部页面」中的 iOS 应用展墙位于 `/zh/apps/` 和 `/en/apps/`。两种语言共用 `content/app-gallery.json`。新增截图时，在对应 App 的 `screens` 数组追加一项，包含 `device`（iPad 或 iPhone）、`src`（相对 CDN 根目录的预览图路径）及 `zh`、`en`（图片说明）。可用 `original` 指向更高分辨率的原图。第一张是默认展示图，优先使用 iPad 横屏；其余图片在切换时才加载，序号自动生成。不要把图片提交到仓库。未来新增展品时，也应有对应的双语 `<key>-privacy/` 页面，并更新展墙在 `content/extra_entries.json` 的摘要。
+
+更新 App 图标时，把新图上传到 CDN 的新路径，再修改 `content/app-gallery.json` 对应 App 的 `icon` 字段（相对 CDN 根目录，如 `2026/12/menu-bar-v2/menu-bar-icon.webp`）。首页产品、搜索直达和展墙共用这一项；省略时沿用 `2026/12/app-gallery/<key>-icon.webp`。介绍文章的 `thumbnail` 和正文图片仍在中英文稿件中维护。
 - 中文：[RSS](https://omegaxyz.com/zh/rss.xml)、[Atom](https://omegaxyz.com/zh/atom.xml)；英文：[RSS](https://omegaxyz.com/en/rss.xml)、[Atom](https://omegaxyz.com/en/atom.xml)。页脚有当前语言的订阅入口。两种格式各提供最近发布或更新的 50 条摘要，链接回正式网页。搜索、文章列表、图谱和留言讨论不作为稿件推送。
 - 修改正文、标题或摘要后，Actions 比较两种语言各自的内容指纹，自动更新变化的那一版。首次导入沿用原发表或修改时间；以后新增的旧日期稿也会进入更新流。文章按正式网址识别，同一网址的修改不会产生重复条目。RSS 保留原发表时间，Atom 区分发表与更新时间；阅读器是否把修订重新标为未读取决于客户端。
 - `data/feed-state.json` 只保存公开路径、内容指纹和更新时间，由 Actions 自动维护，不要手动删除或编辑。样式修改、评论数量变化、草稿自动归档或无内容变化的重建不会刷新发文时间。
