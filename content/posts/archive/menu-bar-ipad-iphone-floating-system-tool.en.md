@@ -1,6 +1,6 @@
 Menu Bar is a lightweight floating system utility designed for iPad and iPhone. Built on Picture in Picture, it keeps network speed, CPU usage, memory usage, clipboard information, and other status signals visible in a compact floating window, bringing a desktop-like menu bar experience to mobile devices.
 
-![Menu Bar 2.0 dashboard preview and theme settings on iPad](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-dashboard.webp)
+![Menu Bar 2.0 dashboard preview and theme settings on iPad](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-dashboard-landscape.webp)
 
 *Menu Bar 2.0 shows how much of the day has passed, CPU usage, a world clock and today’s data usage in a single row.*
 
@@ -17,7 +17,7 @@ For developers, power users, and anyone who wants a clearer view of device activ
 - Minimal design with a low-distraction interface
 - Local-first operation with privacy in mind
 
-![The module library on iPad, with controls to choose, reorder and style each readout](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-modules.webp)
+![The module library on iPad, with controls to choose, reorder and style each readout](https://cdn.omegaxyz.com/2026/12/menu-bar-v2/ipad-modules-landscape.webp)
 
 ## A Persistent Status Bar for Mobile Workflows
 
